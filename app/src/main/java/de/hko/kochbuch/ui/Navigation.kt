@@ -78,7 +78,6 @@ fun AppNavigation(container: AppContainer) {
                 onPlan = { nav.navigate(Routes.PLAN) },
                 onBatch = { nav.navigate(Routes.batch()) },
                 onPdf = { nav.navigate(Routes.batch(pickPdf = true)) },
-                onBrowser = { nav.navigate(Routes.browser()) },
             )
         }
         composable(
@@ -194,6 +193,7 @@ fun AppNavigation(container: AppContainer) {
                 container = container,
                 onBack = { nav.popBackStack() },
                 onImportPdfs = { nav.navigate(Routes.batch(pickPdf = true)) },
+                onImportBrowser = { nav.navigate(Routes.browser()) },
                 onManageCategories = { nav.navigate(Routes.CATEGORIES) },
             )
         }

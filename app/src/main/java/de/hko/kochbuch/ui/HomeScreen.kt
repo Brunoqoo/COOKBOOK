@@ -89,7 +89,6 @@ fun HomeScreen(
     onPlan: () -> Unit,
     onBatch: () -> Unit,
     onPdf: () -> Unit,
-    onBrowser: () -> Unit,
 ) {
     val recipesFlow = remember { container.repository.observeRecipes() }
     val categoriesFlow = remember { container.repository.observeCategories() }
@@ -164,11 +163,6 @@ fun HomeScreen(
                         text = { Text("PDFs einlesen") },
                         leadingIcon = { Icon(Icons.Default.PictureAsPdf, null) },
                         onClick = { menuOpen = false; onPdf() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Aus Chefkoch-Kochbuch / Webseite sammeln") },
-                        leadingIcon = { Icon(Icons.Default.Public, null) },
-                        onClick = { menuOpen = false; onBrowser() },
                     )
                     DropdownMenuItem(
                         text = { Text("Mehrere Links auf einmal") },

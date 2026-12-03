@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -175,6 +176,7 @@ fun SettingsScreen(
     container: AppContainer,
     onBack: () -> Unit,
     onImportPdfs: () -> Unit,
+    onImportBrowser: () -> Unit,
     onManageCategories: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -260,9 +262,19 @@ fun SettingsScreen(
                 }
             }
 
+            HorizontalDivider()
+            Text("Import", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Viele Rezepte auf einmal übernehmen. Schon vorhandene Rezepte werden übersprungen.",
+                style = MaterialTheme.typography.bodySmall,
+            )
             OutlinedButton(onClick = onImportPdfs, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.PictureAsPdf, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                 Text("PDF-Rezepte einlesen (mehrere)")
+            }
+            OutlinedButton(onClick = onImportBrowser, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Public, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Text("Chefkoch-Kochbuch / Webseite sammeln")
             }
 
             HorizontalDivider()

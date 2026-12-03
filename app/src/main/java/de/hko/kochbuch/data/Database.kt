@@ -34,6 +34,9 @@ abstract class RecipeDao {
     @Query("SELECT * FROM recipes WHERE id = :id")
     abstract suspend fun get(id: String): RecipeWithCategories?
 
+    @Query("SELECT id FROM recipes WHERE sourceUrl = :url LIMIT 1")
+    abstract suspend fun findIdBySourceUrl(url: String): String?
+
     @Upsert
     abstract suspend fun upsert(recipe: RecipeEntity)
 

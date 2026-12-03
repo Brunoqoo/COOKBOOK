@@ -277,6 +277,17 @@ class RecipeRepository(
         plan.update(list.mapIndexed { i, e -> e.copy(position = i) })
     }
 
+    suspend fun findBySourceUrl(url: String) = recipes.findIdBySourceUrl(url)
+
+    /** Kategorie-Vorschlag für einen neuen Entwurf (Quelle + Stichworte im Titel). */
+    suspend fun guessCategoryIds(draft: RecipeDraft): Set<Long> {
+        val existing = categories.getAll()
+        val names = de.hko.kochbuch.domain.CategoryGuesser.guess(
+            draft.title, draft.categoryNames, existing.map { it.name },
+        )
+        return existing.filter { c -> names.any { it.equals(c.name, ignoreCase = true) } }.map { it.id }.toSet()
+    }
+
     /** Ordnet Kategorienamen (z. B. aus Import/KI) bestehenden Kategorien zu. */
     suspend fun matchCategoryIds(names: List<String>): Set<Long> {
         val all = categories.getAll()

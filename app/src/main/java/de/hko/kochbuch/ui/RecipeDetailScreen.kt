@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -129,24 +130,6 @@ fun RecipeDetailScreen(
                             tint = if (r.favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    val onPlan = r.id in plannedIds
-                    IconButton(onClick = {
-                        scope.launch {
-                            if (onPlan) {
-                                container.repository.removeRecipeFromPlan(r.id)
-                                snackbar.showSnackbar("Vom Wochenplan entfernt")
-                            } else {
-                                container.repository.addToPlan(r.id)
-                                snackbar.showSnackbar("Zum Wochenplan hinzugefügt")
-                            }
-                        }
-                    }) {
-                        Icon(
-                            if (onPlan) Icons.AutoMirrored.Filled.PlaylistAddCheck else Icons.AutoMirrored.Filled.PlaylistAdd,
-                            if (onPlan) "Vom Wochenplan entfernen" else "Zum Wochenplan",
-                            tint = if (onPlan) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
                     IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Bearbeiten") }
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "Mehr") }
@@ -215,16 +198,43 @@ fun RecipeDetailScreen(
                         }
                     }
                     Spacer(Modifier.height(16.dp))
+                    val onPlan = r.id in plannedIds
+                    Button(onClick = { onCook(current) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.RestaurantMenu, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Kochmodus")
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { onCook(current) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.RestaurantMenu, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Kochmodus")
-                        }
                         OutlinedButton(onClick = { showBring = true }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.ShoppingCart, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Einkaufen")
+                        }
+                        val planClick = {
+                            scope.launch {
+                                if (onPlan) {
+                                    container.repository.removeRecipeFromPlan(r.id)
+                                    snackbar.showSnackbar("Vom Wochenplan entfernt")
+                                } else {
+                                    container.repository.addToPlan(r.id)
+                                    snackbar.showSnackbar("Zum Wochenplan hinzugefügt")
+                                }
+                            }
+                            Unit
+                        }
+                        if (onPlan) {
+                            FilledTonalButton(onClick = planClick, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.AutoMirrored.Filled.PlaylistAddCheck, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Geplant")
+                            }
+                        } else {
+                            OutlinedButton(onClick = planClick, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Planen")
+                            }
                         }
                     }
                 }

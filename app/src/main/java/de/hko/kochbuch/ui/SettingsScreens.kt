@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -170,7 +171,12 @@ fun CategoriesScreen(container: AppContainer, onBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onManageCategories: () -> Unit) {
+fun SettingsScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+    onImportPdfs: () -> Unit,
+    onManageCategories: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val storedKey by container.settings.apiKey.collectAsState(initial = "")
@@ -250,8 +256,13 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onManageCategori
                 OutlinedButton(onClick = {
                     importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed"))
                 }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Einlesen")
+                    Icon(Icons.Default.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("ZIP einlesen")
                 }
+            }
+
+            OutlinedButton(onClick = onImportPdfs, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.PictureAsPdf, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Text("PDF-Rezepte einlesen (mehrere)")
             }
 
             HorizontalDivider()

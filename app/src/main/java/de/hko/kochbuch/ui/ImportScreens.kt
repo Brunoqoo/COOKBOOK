@@ -5,6 +5,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +37,6 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -67,7 +73,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import de.hko.kochbuch.AppContainer
-import de.hko.kochbuch.importer.PdfPages
 import de.hko.kochbuch.util.Links
 import kotlinx.coroutines.launch
 
@@ -188,6 +193,9 @@ fun ImportUrlScreen(
     }
 }
 
+/** Ein Foto im Scan: optional Rezeptbild, optional nicht auslesen (z. B. Foto vom fertigen Gericht). */
+private data class ScanPhoto(val uri: Uri, val readText: Boolean = true)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScanScreen(
@@ -198,66 +206,62 @@ fun ScanScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val photos = remember { mutableStateListOf<Uri>() }
-    var useAsImage by remember { mutableStateOf(true) }
+    val photos = remember { mutableStateListOf<ScanPhoto>() }
+    var coverIndex by remember { mutableStateOf(-1) }
+    var cropIndex by remember { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val apiKey by container.settings.apiKey.collectAsState(initial = "")
 
-    fun addPdf(uri: Uri) {
-        busy = "PDF wird gelesen …"
-        error = null
-        scope.launch {
-            runCatching { PdfPages.render(context, uri) }
-                .onSuccess { pages ->
-                    if (photos.isEmpty()) useAsImage = false // PDF-Seite ist meist kein schönes Rezeptbild
-                    photos.addAll(pages)
-                }
-                .onFailure { error = it.message ?: "PDF konnte nicht gelesen werden" }
-            busy = null
-        }
-    }
-
     LaunchedEffect(Unit) {
-        photos.addAll(container.pendingScanImages.value)
+        photos.addAll(container.pendingScanImages.value.map { ScanPhoto(it) })
         container.pendingScanImages.value = emptyList()
-        container.pendingScanPdf.value?.let { pdf ->
-            container.pendingScanPdf.value = null
-            addPdf(pdf)
-        }
     }
 
-    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) addPdf(uri)
-    }
-
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris ->
-        photos.addAll(uris)
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
+        photos.addAll(uris.map { ScanPhoto(it) })
         error = null
     }
     var cameraTarget by remember { mutableStateOf<Uri?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        cameraTarget?.let { if (ok) photos.add(it) }
+        val target = cameraTarget
+        if (ok && target != null) {
+            photos.add(ScanPhoto(target))
+            cropIndex = photos.lastIndex // direkt zuschneiden anbieten
+        }
         error = null
     }
 
+    fun removeAt(index: Int) {
+        photos.removeAt(index)
+        coverIndex = when {
+            coverIndex == index -> -1
+            coverIndex > index -> coverIndex - 1
+            else -> coverIndex
+        }
+    }
+
     fun run(useAi: Boolean) {
-        if (photos.isEmpty()) return
+        val textPhotos = photos.filter { it.readText }.map { it.uri }
+        if (textPhotos.isEmpty()) {
+            error = "Mindestens ein Foto muss zum Auslesen markiert sein"
+            return
+        }
         busy = if (useAi) "Claude liest das Rezept …" else "Text wird erkannt …"
         error = null
+        val cover = photos.getOrNull(coverIndex)?.uri
         scope.launch {
-            val list = photos.toList()
             val result = runCatching {
                 if (useAi) {
                     val categories = container.repository.getCategories().map { it.name }
-                    container.claude.recipeFromImages(list, categories)
+                    container.claude.recipeFromImages(textPhotos, categories)
                 } else {
-                    container.ocr.scan(list)
+                    container.ocr.scan(textPhotos)
                 }
             }
             busy = null
             result.onSuccess { draft ->
-                container.pendingDraft.value = draft.copy(imageUri = if (useAsImage) list.first() else null)
+                container.pendingDraft.value = draft.copy(imageUri = cover)
                 onScanned()
             }.onFailure { error = it.message ?: it.javaClass.simpleName }
         }
@@ -266,7 +270,7 @@ fun ScanScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Foto oder PDF einlesen") },
+                title = { Text("Rezept fotografieren") },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
                 },
@@ -278,8 +282,8 @@ fun ScanScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Fotografiere das Rezept (auch mehrere Seiten) oder wähle eine PDF. " +
-                    "Danach kannst du alles im Editor prüfen und korrigieren.",
+                "Fotografiere das Rezept – auch mehrere Seiten und gern ein Foto vom fertigen Gericht. " +
+                    "Tippe auf ein Foto zum Zuschneiden. Mit dem Stern wählst du das Rezeptbild.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -288,44 +292,81 @@ fun ScanScreen(
                     cameraTarget = uri
                     camera.launch(uri)
                 }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Kamera")
+                    Icon(Icons.Default.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                    Text(if (photos.isEmpty()) "Kamera" else "Noch ein Foto")
                 }
                 FilledTonalButton(onClick = {
                     pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Default.Image, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Galerie")
                 }
-                FilledTonalButton(onClick = { pickPdf.launch(arrayOf("application/pdf")) }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.PictureAsPdf, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("PDF")
-                }
-            }
-            if (photos.isEmpty() && busy != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(20.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(busy!!)
-                }
             }
 
             if (photos.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(photos) { index, uri ->
-                        Box(Modifier.size(110.dp, 150.dp).clip(MaterialTheme.shapes.medium)) {
-                            AsyncImage(
-                                model = uri, contentDescription = "Foto ${index + 1}",
-                                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    itemsIndexed(photos) { index, photo ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier.size(120.dp, 160.dp).clip(MaterialTheme.shapes.medium)
+                                    .then(
+                                        if (index == coverIndex) {
+                                            Modifier.border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
+                                        } else Modifier,
+                                    )
+                                    .clickable { cropIndex = index },
+                            ) {
+                                AsyncImage(
+                                    model = photo.uri, contentDescription = "Foto ${index + 1}",
+                                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                                )
+                                IconButton(
+                                    onClick = { removeAt(index) },
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp)
+                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.small),
+                                ) { Icon(Icons.Default.Close, "Entfernen", Modifier.size(18.dp)) }
+                                Icon(
+                                    Icons.Default.Crop, null,
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(24.dp)
+                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.small)
+                                        .padding(3.dp),
+                                )
+                            }
+                            Row {
+                                IconToggleButton(
+                                    checked = index == coverIndex,
+                                    onCheckedChange = { coverIndex = if (it) index else -1 },
+                                ) {
+                                    Icon(
+                                        if (index == coverIndex) Icons.Default.Star else Icons.Default.StarBorder,
+                                        "Als Rezeptbild",
+                                        tint = if (index == coverIndex) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                IconToggleButton(
+                                    checked = photo.readText,
+                                    onCheckedChange = { photos[index] = photo.copy(readText = it) },
+                                ) {
+                                    Icon(
+                                        if (photo.readText) Icons.Default.TextFields else Icons.Default.TextFields,
+                                        if (photo.readText) "Text wird ausgelesen" else "Nur Bild",
+                                        tint = if (photo.readText) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outline,
+                                    )
+                                }
+                            }
+                            Text(
+                                when {
+                                    index == coverIndex && !photo.readText -> "Rezeptbild"
+                                    index == coverIndex -> "Bild + Text"
+                                    photo.readText -> "Text"
+                                    else -> "ignoriert"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            IconButton(
-                                onClick = { photos.removeAt(index) },
-                                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp)
-                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), MaterialTheme.shapes.small),
-                            ) { Icon(Icons.Default.Close, "Entfernen", Modifier.size(18.dp)) }
                         }
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = useAsImage, onCheckedChange = { useAsImage = it })
-                    Text("Erstes Foto als Rezeptbild verwenden", style = MaterialTheme.typography.bodyMedium)
                 }
 
                 if (busy != null) {
@@ -349,9 +390,30 @@ fun ScanScreen(
                             Text("KI-Erkennung einrichten (Claude-API-Schlüssel) …")
                         }
                     }
+                    Text(
+                        "Tipp: Schneide die Fotos auf das Rezept zu – Werbung, Buttons und Ränder verwirren die Erkennung.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             error?.let { ErrorCard(it) }
+        }
+    }
+
+    cropIndex?.let { index ->
+        val photo = photos.getOrNull(index)
+        if (photo == null) {
+            cropIndex = null
+        } else {
+            CropDialog(
+                source = photo.uri,
+                onDismiss = { cropIndex = null },
+                onCropped = { uri ->
+                    photos[index] = photo.copy(uri = uri)
+                    cropIndex = null
+                },
+            )
         }
     }
 }

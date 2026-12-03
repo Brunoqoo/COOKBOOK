@@ -15,6 +15,12 @@ object Links {
         return if (bareDomain.matches(t)) t else null
     }
 
+    /** Alle Links aus einem Text (z. B. eine eingefügte Liste). */
+    fun extractAll(text: String?): List<String> {
+        if (text.isNullOrBlank()) return emptyList()
+        return urlRegex.findAll(text).map { it.value.trimEnd('.', ',', ')', ']') }.distinct().toList()
+    }
+
     /**
      * Liest die Zwischenablage – auch wenn dort ein Link als URI statt als Text liegt
      * (so kopieren manche Apps, z. B. „Link kopieren“).

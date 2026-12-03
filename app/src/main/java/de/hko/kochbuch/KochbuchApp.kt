@@ -9,9 +9,14 @@ import de.hko.kochbuch.data.RecipeRepository
 import de.hko.kochbuch.data.Settings
 import de.hko.kochbuch.importer.BackupManager
 import de.hko.kochbuch.importer.ClaudeClient
+import de.hko.kochbuch.importer.BatchImporter
 import de.hko.kochbuch.importer.OcrScanner
+import de.hko.kochbuch.importer.PdfImporter
 import de.hko.kochbuch.importer.WebImporter
 import de.hko.kochbuch.importer.WebViewFetcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -20,7 +25,7 @@ import java.util.concurrent.TimeUnit
 sealed interface Incoming {
     data class Link(val url: String) : Incoming
     data class Images(val uris: List<Uri>) : Incoming
-    data class Pdf(val uri: Uri) : Incoming
+    data class Pdfs(val uris: List<Uri>) : Incoming
 }
 
 class AppContainer(app: Application) {
@@ -37,6 +42,11 @@ class AppContainer(app: Application) {
     val claude = ClaudeClient(app, http, settings)
     val webImporter = WebImporter(http, claude, WebViewFetcher(app))
     val ocr = OcrScanner(app)
+    val pdfImporter = PdfImporter(app, ocr, claude)
+
+    /** Läuft unabhängig von Bildschirmen (z. B. Sammel-Import) */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val batch = BatchImporter(appScope, repository, webImporter, pdfImporter)
     val backup = BackupManager(app, repository)
 
     /** Entwurf, der an den Editor übergeben wird (nach Import/Scan). */
@@ -45,8 +55,8 @@ class AppContainer(app: Application) {
     /** Fotos, die an den Scan-Bildschirm übergeben werden. */
     val pendingScanImages = MutableStateFlow<List<Uri>>(emptyList())
 
-    /** PDF, die an den Scan-Bildschirm übergeben wird. */
-    val pendingScanPdf = MutableStateFlow<Uri?>(null)
+    /** PDFs, die an den Sammel-Import übergeben werden. */
+    val pendingBatchPdfs = MutableStateFlow<List<Uri>>(emptyList())
 
     /** Geteilter Link/Fotos, auf die die Navigation reagiert. */
     val incoming = MutableStateFlow<Incoming?>(null)

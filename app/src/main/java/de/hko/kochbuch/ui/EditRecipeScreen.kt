@@ -136,7 +136,11 @@ fun EditRecipeScreen(
         imageUri = draft.imageUri
         imageUrl = draft.imageUrl
         imageFile = draft.imageFile
-        selectedCategories = container.repository.matchCategoryIds(draft.categoryNames)
+        selectedCategories = if (draft.id == null) {
+            container.repository.guessCategoryIds(draft)
+        } else {
+            container.repository.matchCategoryIds(draft.categoryNames)
+        }
         loaded = true
     }
 

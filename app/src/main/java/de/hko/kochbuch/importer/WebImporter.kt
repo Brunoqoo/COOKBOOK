@@ -2,6 +2,7 @@ package de.hko.kochbuch.importer
 
 import de.hko.kochbuch.data.ImageStore
 import de.hko.kochbuch.data.RecipeDraft
+import de.hko.kochbuch.domain.OcrRecipeParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -47,12 +48,21 @@ class WebImporter(
 
         // 3. Versuch: Seitentext von Claude auslesen lassen
         if (claude.isConfigured()) {
-            val text = pageText(doc)
+            val text = pageText(doc.clone())
             val draft = claude.recipeFromText(text, categories)
             return draft.copy(sourceUrl = url, imageUrl = ogImage(doc))
         }
+
+        // 4. Versuch (kostenlos): sichtbaren Seitentext wie einen Scan auswerten
+        val parsed = OcrRecipeParser.parseText(pageText(doc.clone()))
+        if (parsed.ingredients.size >= 2 && parsed.steps.isNotEmpty()) {
+            val title = doc.selectFirst("meta[property=og:title]")?.attr("content")?.ifBlank { null }
+                ?: doc.selectFirst("h1")?.text()?.ifBlank { null }
+                ?: parsed.title
+            return parsed.toDraft().copy(title = title, sourceUrl = url, imageUrl = ogImage(doc))
+        }
         throw IOException(
-            "Auf dieser Seite wurde kein Rezept im Standardformat gefunden. " +
+            "Auf dieser Seite wurde kein Rezept erkannt. " +
                 "Mit einem Claude-API-Schlüssel (Einstellungen) kann die App es trotzdem auslesen.",
         )
     }
@@ -63,7 +73,7 @@ class WebImporter(
         return null
     }
 
-    private fun normalize(url: String): String {
+    fun normalize(url: String): String {
         val trimmed = url.trim()
         val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "https://$trimmed"
         // Tracking-Parameter (utm_…) entfernen
@@ -134,12 +144,16 @@ class WebImporter(
     private fun ogImage(doc: Document) =
         doc.selectFirst("meta[property=og:image]")?.attr("abs:content")?.ifBlank { null }
 
+    /** Sichtbarer Text der Seite, Absätze durch Leerzeilen getrennt. */
     private fun pageText(doc: Document): String {
-        doc.select("script, style, nav, footer, header, aside, form, iframe, noscript").remove()
+        doc.select("script, style, nav, footer, header, aside, form, iframe, noscript, button, svg").remove()
         val main = doc.selectFirst("main, article, [role=main]") ?: doc.body()
-        return (doc.title() + "\n\n" + main.wholeText())
-            .replace(Regex("[ \\t]+"), " ")
-            .replace(Regex("\\n\\s*\\n+"), "\n\n")
-            .take(40_000)
+        main.select("br").after("\u2028")
+        main.select("li, tr, dd, dt").before("\u2028")
+        main.select("p, h1, h2, h3, h4, h5, h6, ul, ol, table, section, div").before("\u2029").after("\u2029")
+        val text = main.text()
+            .replace(Regex("\\s*\u2029[\\s\u2029\u2028]*"), "\n\n")
+            .replace(Regex("\\s*\u2028\\s*"), "\n")
+        return (doc.title() + "\n\n" + text).take(40_000)
     }
 }

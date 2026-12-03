@@ -102,5 +102,8 @@ dependencies {
     // Texterkennung auf dem Gerät (Modell ist in der App enthalten, offline)
     implementation("com.google.mlkit:text-recognition:16.0.1")
 
+    // Text und Bilder aus PDF-Dateien lesen
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+
     testImplementation("junit:junit:4.13.2")
 }

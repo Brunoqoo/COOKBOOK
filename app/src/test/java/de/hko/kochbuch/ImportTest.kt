@@ -1,5 +1,6 @@
 package de.hko.kochbuch
 
+import de.hko.kochbuch.domain.CategoryGuesser
 import de.hko.kochbuch.importer.SchemaRecipe
 import de.hko.kochbuch.util.Links
 import kotlinx.serialization.json.Json
@@ -44,5 +45,33 @@ class ImportTest {
         assertEquals(4, draft.ingredients.size)
         assertEquals(3, draft.steps.size)
         assertEquals("https://img.chefkoch-cdn.de/rezepte/1/bilder/1/crop-960x540/rahmfladen.jpg", draft.imageUrl)
+    }
+
+    @Test
+    fun extractAllLinksFromList() {
+        val text = """
+            Bitte füge noch folgende Rezepte ein:
+               * https://www.chefkoch.de/rezepte/305391110829449/Einfache-Kartoffelsuppe.html
+               * https://www.familienkost.de/rezept_zitronenkuchen.html
+               * https://www.chefkoch.de/rezepte/305391110829449/Einfache-Kartoffelsuppe.html
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                "https://www.chefkoch.de/rezepte/305391110829449/Einfache-Kartoffelsuppe.html",
+                "https://www.familienkost.de/rezept_zitronenkuchen.html",
+            ),
+            Links.extractAll(text),
+        )
+    }
+
+    @Test
+    fun categoryGuess() {
+        val cats = listOf("Salat", "Hauptgericht", "Süßes", "Soßen")
+        assertEquals(listOf("Süßes"), CategoryGuesser.guess("Der beste Käsekuchen der Welt", emptyList(), cats))
+        assertEquals(listOf("Salat"), CategoryGuesser.guess("Fenchel-Gurken-Salat mit Lachs und Datteln", emptyList(), cats))
+        assertEquals(listOf("Hauptgericht"), CategoryGuesser.guess("Spaghetti Bolognese", emptyList(), cats))
+        assertEquals(listOf("Soßen"), CategoryGuesser.guess("Baba Ghanoush - orientalische Auberginen-Creme", emptyList(), cats))
+        assertEquals(listOf("Süßes"), CategoryGuesser.guess("Bananenbrot", emptyList(), cats))
+        assertEquals(listOf("Hauptgericht"), CategoryGuesser.guess("Pilzauflauf", listOf("Hauptspeise"), cats))
     }
 }

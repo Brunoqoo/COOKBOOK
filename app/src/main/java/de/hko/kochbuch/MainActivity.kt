@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
                     intent.type?.startsWith("image/") == true ->
                         streamUri(intent)?.let { container.incoming.value = Incoming.Images(listOf(it)) }
                     intent.type == "application/pdf" ->
-                        streamUri(intent)?.let { container.incoming.value = Incoming.Pdf(it) }
+                        streamUri(intent)?.let { container.incoming.value = Incoming.Pdfs(listOf(it)) }
                     else -> {
                         val text = intent.getStringExtra(Intent.EXTRA_TEXT)
                             ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
@@ -50,12 +50,15 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_VIEW -> {
                 val data = intent.data
                 if (data != null && (intent.type ?: contentResolver.getType(data)) == "application/pdf") {
-                    container.incoming.value = Incoming.Pdf(data)
+                    container.incoming.value = Incoming.Pdfs(listOf(data))
                 }
             }
             Intent.ACTION_SEND_MULTIPLE -> {
                 val uris = streamUris(intent)
-                if (uris.isNotEmpty()) container.incoming.value = Incoming.Images(uris)
+                if (uris.isNotEmpty()) {
+                    container.incoming.value =
+                        if (intent.type == "application/pdf") Incoming.Pdfs(uris) else Incoming.Images(uris)
+                }
             }
         }
     }

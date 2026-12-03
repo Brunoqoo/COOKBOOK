@@ -23,6 +23,8 @@ object Routes {
     const val CATEGORIES = "categories"
     const val SETTINGS = "settings"
     const val PLAN = "plan"
+    const val BATCH = "batch?pickPdf={pickPdf}"
+    fun batch(pickPdf: Boolean = false) = "batch?pickPdf=$pickPdf"
 
     fun detail(id: String) = "recipe/$id"
     fun edit(id: String) = "edit/$id"
@@ -46,10 +48,9 @@ fun AppNavigation(container: AppContainer) {
                 container.pendingScanImages.value = inc.uris
                 nav.navigate(Routes.SCAN)
             }
-            is Incoming.Pdf -> {
-                container.pendingScanImages.value = emptyList()
-                container.pendingScanPdf.value = inc.uri
-                nav.navigate(Routes.SCAN)
+            is Incoming.Pdfs -> {
+                container.pendingBatchPdfs.value = inc.uris
+                nav.navigate(Routes.batch())
             }
             null -> Unit
         }
@@ -72,6 +73,20 @@ fun AppNavigation(container: AppContainer) {
                 },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
                 onPlan = { nav.navigate(Routes.PLAN) },
+                onBatch = { nav.navigate(Routes.batch()) },
+                onPdf = { nav.navigate(Routes.batch(pickPdf = true)) },
+            )
+        }
+        composable(
+            Routes.BATCH,
+            arguments = listOf(navArgument("pickPdf") { type = NavType.BoolType; defaultValue = false }),
+        ) { entry ->
+            BatchImportScreen(
+                container = container,
+                pickPdfOnStart = entry.arguments?.getBoolean("pickPdf") ?: false,
+                onBack = { nav.popBackStack() },
+                onOpenRecipe = { nav.navigate(Routes.detail(it)) },
+                onSettings = { nav.navigate(Routes.SETTINGS) },
             )
         }
         composable(Routes.PLAN) {
@@ -156,6 +171,7 @@ fun AppNavigation(container: AppContainer) {
             SettingsScreen(
                 container = container,
                 onBack = { nav.popBackStack() },
+                onImportPdfs = { nav.navigate(Routes.batch(pickPdf = true)) },
                 onManageCategories = { nav.navigate(Routes.CATEGORIES) },
             )
         }

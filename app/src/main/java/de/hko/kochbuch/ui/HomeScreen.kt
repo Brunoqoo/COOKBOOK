@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Edit
@@ -50,6 +53,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import de.hko.kochbuch.AppContainer
 import de.hko.kochbuch.data.RecipeWithCategories
+import kotlinx.coroutines.launch
 
 private const val FAVORITES = -1L
 
@@ -78,6 +83,8 @@ fun HomeScreen(
     onScan: () -> Unit,
     onSettings: () -> Unit,
     onPlan: () -> Unit,
+    onBatch: () -> Unit,
+    onPdf: () -> Unit,
 ) {
     val recipesFlow = remember { container.repository.observeRecipes() }
     val categoriesFlow = remember { container.repository.observeCategories() }
@@ -85,6 +92,8 @@ fun HomeScreen(
     val categories by categoriesFlow.collectAsState(initial = emptyList())
     val plannedFlow = remember { container.repository.observePlan() }
     val planned by plannedFlow.collectAsState(initial = emptyList())
+    val plannedIds = remember(planned) { planned.mapNotNull { it.entry.recipeId }.toSet() }
+    val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -129,7 +138,7 @@ fun HomeScreen(
                 )
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("Aus Foto oder PDF") },
+                        text = { Text("Foto scannen") },
                         leadingIcon = { Icon(Icons.Default.PhotoCamera, null) },
                         onClick = { menuOpen = false; onScan() },
                     )
@@ -137,6 +146,16 @@ fun HomeScreen(
                         text = { Text("Von Webseite (Link)") },
                         leadingIcon = { Icon(Icons.Default.Link, null) },
                         onClick = { menuOpen = false; onImportUrl() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("PDFs einlesen") },
+                        leadingIcon = { Icon(Icons.Default.PictureAsPdf, null) },
+                        onClick = { menuOpen = false; onPdf() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Mehrere Links auf einmal") },
+                        leadingIcon = { Icon(Icons.Default.Link, null) },
+                        onClick = { menuOpen = false; onBatch() },
                     )
                     DropdownMenuItem(
                         text = { Text("Selbst eintippen") },
@@ -201,7 +220,18 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(filtered, key = { it.recipe.id }) { r ->
-                        RecipeCard(container, r, onClick = { onOpen(r.recipe.id) })
+                        val isPlanned = r.recipe.id in plannedIds
+                        RecipeCard(
+                            container, r,
+                            planned = isPlanned,
+                            onTogglePlan = {
+                                scope.launch {
+                                    if (isPlanned) container.repository.removeRecipeFromPlan(r.recipe.id)
+                                    else container.repository.addToPlan(r.recipe.id)
+                                }
+                            },
+                            onClick = { onOpen(r.recipe.id) },
+                        )
                     }
                 }
             }
@@ -210,7 +240,13 @@ fun HomeScreen(
 }
 
 @Composable
-private fun RecipeCard(container: AppContainer, item: RecipeWithCategories, onClick: () -> Unit) {
+private fun RecipeCard(
+    container: AppContainer,
+    item: RecipeWithCategories,
+    planned: Boolean,
+    onTogglePlan: () -> Unit,
+    onClick: () -> Unit,
+) {
     val r = item.recipe
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Box(
@@ -229,6 +265,23 @@ private fun RecipeCard(container: AppContainer, item: RecipeWithCategories, onCl
                     Icons.Default.Restaurant, null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier.size(40.dp),
+                )
+            }
+            // Zum Wochenplan
+            IconButton(
+                onClick = onTogglePlan,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(36.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(
+                        if (planned) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                    ),
+            ) {
+                Icon(
+                    if (planned) Icons.AutoMirrored.Filled.PlaylistAddCheck else Icons.AutoMirrored.Filled.PlaylistAdd,
+                    if (planned) "Vom Wochenplan entfernen" else "Zum Wochenplan",
+                    tint = if (planned) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp),
                 )
             }
             if (r.favorite) {

@@ -45,6 +45,7 @@ class BackupManager(
     suspend fun export(target: Uri): Int = withContext(Dispatchers.IO) {
         val recipes = repository.getAllRecipes()
         val categories = repository.getCategories()
+        val plan = repository.getPlan()
         val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.ROOT)
 
         val root = buildJsonObject {
@@ -52,6 +53,14 @@ class BackupManager(
             put("version", 1)
             put("exportedAt", iso.format(Date()))
             putJsonArray("categories") { categories.forEach { add(kotlinx.serialization.json.JsonPrimitive(it.name)) } }
+            putJsonArray("plan") {
+                plan.forEach { p ->
+                    addJsonObject {
+                        p.entry.recipeId?.let { put("recipeId", it) }
+                        put("note", p.entry.note)
+                    }
+                }
+            }
             putJsonArray("recipes") {
                 recipes.forEach { rc ->
                     val r = rc.recipe
@@ -179,6 +188,22 @@ class BackupManager(
             repository.putRecipe(entity, categoryIds)
             if (existing != null) updated++ else added++
         }
+        // Wochenplan: fehlende Einträge ergänzen
+        val existingPlan = repository.getPlan()
+        (root["plan"] as? JsonArray)?.forEach { element ->
+            val obj = element.jsonObject
+            val recipeId = SchemaRecipe.text(obj["recipeId"])
+            val note = SchemaRecipe.text(obj["note"]).orEmpty()
+            val already = existingPlan.any {
+                (recipeId != null && it.entry.recipeId == recipeId) ||
+                    (recipeId == null && it.entry.recipeId == null && it.entry.note == note)
+            }
+            val recipeExists = recipeId == null || repository.getRecipe(recipeId) != null
+            if (!already && recipeExists && (recipeId != null || note.isNotBlank())) {
+                repository.addToPlan(recipeId, note)
+            }
+        }
+
         ImportResult(added, updated, skipped)
     }
 

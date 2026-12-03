@@ -26,6 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
@@ -46,6 +48,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,6 +90,9 @@ fun RecipeDetailScreen(
     val loaded by flow.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val plannedFlow = remember { container.repository.observePlannedIds() }
+    val plannedIds by plannedFlow.collectAsState(initial = emptyList())
+    val snackbar = remember { SnackbarHostState() }
 
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -122,6 +129,24 @@ fun RecipeDetailScreen(
                             tint = if (r.favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         )
                     }
+                    val onPlan = r.id in plannedIds
+                    IconButton(onClick = {
+                        scope.launch {
+                            if (onPlan) {
+                                container.repository.removeRecipeFromPlan(r.id)
+                                snackbar.showSnackbar("Vom Wochenplan entfernt")
+                            } else {
+                                container.repository.addToPlan(r.id)
+                                snackbar.showSnackbar("Zum Wochenplan hinzugefügt")
+                            }
+                        }
+                    }) {
+                        Icon(
+                            if (onPlan) Icons.AutoMirrored.Filled.PlaylistAddCheck else Icons.AutoMirrored.Filled.PlaylistAdd,
+                            if (onPlan) "Vom Wochenplan entfernen" else "Zum Wochenplan",
+                            tint = if (onPlan) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                     IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Bearbeiten") }
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "Mehr") }
@@ -143,6 +168,7 @@ fun RecipeDetailScreen(
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
             Modifier.padding(padding).fillMaxSize(),

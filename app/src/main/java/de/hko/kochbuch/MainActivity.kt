@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import de.hko.kochbuch.ui.AppNavigation
 import de.hko.kochbuch.ui.KochbuchTheme
+import de.hko.kochbuch.util.Links
 
 class MainActivity : ComponentActivity() {
 
@@ -34,12 +35,22 @@ class MainActivity : ComponentActivity() {
         if (intent == null) return
         when (intent.action) {
             Intent.ACTION_SEND -> {
-                if (intent.type?.startsWith("image/") == true) {
-                    streamUri(intent)?.let { container.incoming.value = Incoming.Images(listOf(it)) }
-                } else {
-                    val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-                    val url = Regex("https?://\\S+").find(text)?.value
-                    if (url != null) container.incoming.value = Incoming.Link(url)
+                when {
+                    intent.type?.startsWith("image/") == true ->
+                        streamUri(intent)?.let { container.incoming.value = Incoming.Images(listOf(it)) }
+                    intent.type == "application/pdf" ->
+                        streamUri(intent)?.let { container.incoming.value = Incoming.Pdf(it) }
+                    else -> {
+                        val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                            ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+                        Links.extract(text)?.let { container.incoming.value = Incoming.Link(it) }
+                    }
+                }
+            }
+            Intent.ACTION_VIEW -> {
+                val data = intent.data
+                if (data != null && (intent.type ?: contentResolver.getType(data)) == "application/pdf") {
+                    container.incoming.value = Incoming.Pdf(data)
                 }
             }
             Intent.ACTION_SEND_MULTIPLE -> {

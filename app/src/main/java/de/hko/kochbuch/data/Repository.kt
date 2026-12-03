@@ -176,6 +176,7 @@ class RecipeRepository(
 ) {
     private val recipes = db.recipeDao()
     private val categories = db.categoryDao()
+    private val plan = db.planDao()
 
     fun observeRecipes() = recipes.observeAll()
     fun observeRecipe(id: String) = recipes.observe(id)
@@ -250,6 +251,30 @@ class RecipeRepository(
         val item = list.removeAt(index)
         list.add(target, item)
         categories.update(list.mapIndexed { i, c -> c.copy(position = i) })
+    }
+
+    // ---- Wochenplan ----
+
+    fun observePlan() = plan.observeAll()
+    fun observePlannedIds() = plan.observePlannedIds()
+    suspend fun getPlan() = plan.getAll()
+
+    suspend fun addToPlan(recipeId: String?, note: String = "") {
+        plan.insert(PlanEntry(recipeId = recipeId, note = note.trim(), position = plan.nextPosition()))
+    }
+
+    suspend fun removeFromPlan(entryId: Long) = plan.delete(entryId)
+    suspend fun removeRecipeFromPlan(recipeId: String) = plan.deleteByRecipe(recipeId)
+    suspend fun clearPlan() = plan.clear()
+
+    suspend fun movePlanEntry(entryId: Long, delta: Int) {
+        val list = plan.getAll().map { it.entry }.toMutableList()
+        val index = list.indexOfFirst { it.id == entryId }
+        val target = index + delta
+        if (index < 0 || target !in list.indices) return
+        val item = list.removeAt(index)
+        list.add(target, item)
+        plan.update(list.mapIndexed { i, e -> e.copy(position = i) })
     }
 
     /** Ordnet Kategorienamen (z. B. aus Import/KI) bestehenden Kategorien zu. */

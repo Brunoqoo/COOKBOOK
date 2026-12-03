@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -60,13 +61,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import de.hko.kochbuch.AppContainer
+import de.hko.kochbuch.importer.PdfPages
+import de.hko.kochbuch.util.Links
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,10 +80,17 @@ fun ImportUrlScreen(
     onImported: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val clipboard = LocalClipboardManager.current
-    var url by remember { mutableStateOf(initialUrl) }
+    val context = LocalContext.current
+    var url by remember { mutableStateOf(Links.extract(initialUrl) ?: initialUrl) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    fun pasteFromClipboard(): Boolean {
+        val text = Links.clipboardText(context) ?: return false
+        url = Links.extract(text) ?: text.trim()
+        error = null
+        return true
+    }
 
     fun start() {
         if (url.isBlank() || busy) return
@@ -108,6 +117,9 @@ fun ImportUrlScreen(
         if (initialUrl.isNotBlank() && !autoStarted) {
             autoStarted = true
             start()
+        } else if (url.isBlank()) {
+            // Link aus der Zwischenablage gleich übernehmen
+            Links.clipboardText(context)?.let { Links.extract(it) }?.let { url = it }
         }
     }
 
@@ -127,21 +139,35 @@ fun ImportUrlScreen(
         ) {
             OutlinedTextField(
                 value = url,
-                onValueChange = { url = it; error = null },
+                onValueChange = { v ->
+                    // Eingefügter Text mit Link drumherum ("Schau mal: https://…") -> nur den Link nehmen
+                    url = if (v.length - url.length > 8) Links.extract(v) ?: v else v
+                    error = null
+                },
                 label = { Text("Link zum Rezept") },
                 placeholder = { Text("https://www.chefkoch.de/rezepte/…") },
-                singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                maxLines = 3,
                 keyboardActions = KeyboardActions(onGo = { start() }),
                 trailingIcon = {
-                    IconButton(onClick = { clipboard.getText()?.text?.let { url = it.trim() } }) {
+                    IconButton(onClick = {
+                        if (!pasteFromClipboard()) error = "Die Zwischenablage ist leer"
+                    }) {
                         Icon(Icons.Default.ContentPaste, "Einfügen")
                     }
                 },
             )
-            Button(onClick = { start() }, enabled = !busy && url.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                Text("Importieren")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    if (!pasteFromClipboard()) error = "Die Zwischenablage ist leer"
+                }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.ContentPaste, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                    Text("Einfügen")
+                }
+                Button(onClick = { start() }, enabled = !busy && url.isNotBlank(), modifier = Modifier.weight(1f)) {
+                    Text("Importieren")
+                }
             }
             if (busy) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -178,9 +204,31 @@ fun ScanScreen(
     var error by remember { mutableStateOf<String?>(null) }
     val apiKey by container.settings.apiKey.collectAsState(initial = "")
 
+    fun addPdf(uri: Uri) {
+        busy = "PDF wird gelesen …"
+        error = null
+        scope.launch {
+            runCatching { PdfPages.render(context, uri) }
+                .onSuccess { pages ->
+                    if (photos.isEmpty()) useAsImage = false // PDF-Seite ist meist kein schönes Rezeptbild
+                    photos.addAll(pages)
+                }
+                .onFailure { error = it.message ?: "PDF konnte nicht gelesen werden" }
+            busy = null
+        }
+    }
+
     LaunchedEffect(Unit) {
         photos.addAll(container.pendingScanImages.value)
         container.pendingScanImages.value = emptyList()
+        container.pendingScanPdf.value?.let { pdf ->
+            container.pendingScanPdf.value = null
+            addPdf(pdf)
+        }
+    }
+
+    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) addPdf(uri)
     }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris ->
@@ -218,7 +266,7 @@ fun ScanScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Rezept scannen") },
+                title = { Text("Foto oder PDF einlesen") },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
                 },
@@ -230,7 +278,8 @@ fun ScanScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Fotografiere das Rezept (auch mehrere Seiten). Danach kannst du alles im Editor prüfen und korrigieren.",
+                "Fotografiere das Rezept (auch mehrere Seiten) oder wähle eine PDF. " +
+                    "Danach kannst du alles im Editor prüfen und korrigieren.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -245,6 +294,16 @@ fun ScanScreen(
                     pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Default.Image, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Galerie")
+                }
+                FilledTonalButton(onClick = { pickPdf.launch(arrayOf("application/pdf")) }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.PictureAsPdf, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("PDF")
+                }
+            }
+            if (photos.isEmpty() && busy != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(busy!!)
                 }
             }
 

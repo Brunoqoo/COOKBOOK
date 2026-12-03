@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Edit
@@ -29,6 +30,8 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -74,11 +77,14 @@ fun HomeScreen(
     onImportUrl: () -> Unit,
     onScan: () -> Unit,
     onSettings: () -> Unit,
+    onPlan: () -> Unit,
 ) {
     val recipesFlow = remember { container.repository.observeRecipes() }
     val categoriesFlow = remember { container.repository.observeCategories() }
     val recipes by recipesFlow.collectAsState(initial = null)
     val categories by categoriesFlow.collectAsState(initial = emptyList())
+    val plannedFlow = remember { container.repository.observePlan() }
+    val planned by plannedFlow.collectAsState(initial = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -103,6 +109,13 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text("Kochbuch", fontWeight = FontWeight.SemiBold) },
                 actions = {
+                    IconButton(onClick = onPlan) {
+                        BadgedBox(badge = {
+                            if (planned.isNotEmpty()) Badge { Text("${planned.size}") }
+                        }) {
+                            Icon(Icons.AutoMirrored.Filled.ListAlt, "Wochenplan")
+                        }
+                    }
                     IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Einstellungen") }
                 },
             )
@@ -116,7 +129,7 @@ fun HomeScreen(
                 )
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("Aus Foto scannen") },
+                        text = { Text("Aus Foto oder PDF") },
                         leadingIcon = { Icon(Icons.Default.PhotoCamera, null) },
                         onClick = { menuOpen = false; onScan() },
                     )

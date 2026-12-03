@@ -12,6 +12,7 @@ import androidx.room.Transaction
 import androidx.room.TypeConverters
 import androidx.room.Update
 import androidx.room.Upsert
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
@@ -79,21 +80,70 @@ interface CategoryDao {
     suspend fun nextPosition(): Int
 }
 
+@Dao
+interface PlanDao {
+    @Transaction
+    @Query("SELECT * FROM plan_entries ORDER BY position, id")
+    fun observeAll(): Flow<List<PlanItem>>
+
+    @Transaction
+    @Query("SELECT * FROM plan_entries ORDER BY position, id")
+    suspend fun getAll(): List<PlanItem>
+
+    @Query("SELECT recipeId FROM plan_entries WHERE recipeId IS NOT NULL")
+    fun observePlannedIds(): Flow<List<String>>
+
+    @Insert
+    suspend fun insert(entry: PlanEntry): Long
+
+    @Update
+    suspend fun update(entries: List<PlanEntry>)
+
+    @Query("DELETE FROM plan_entries WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM plan_entries WHERE recipeId = :recipeId")
+    suspend fun deleteByRecipe(recipeId: String)
+
+    @Query("DELETE FROM plan_entries")
+    suspend fun clear()
+
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM plan_entries")
+    suspend fun nextPosition(): Int
+}
+
+/** Version 1 -> 2: Wochenplan */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `plan_entries` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`recipeId` TEXT, " +
+                "`note` TEXT NOT NULL, " +
+                "`position` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`recipeId`) REFERENCES `recipes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_plan_entries_recipeId` ON `plan_entries` (`recipeId`)")
+    }
+}
+
 @Database(
-    entities = [RecipeEntity::class, CategoryEntity::class, RecipeCategoryCrossRef::class],
-    version = 1,
+    entities = [RecipeEntity::class, CategoryEntity::class, RecipeCategoryCrossRef::class, PlanEntry::class],
+    version = 2,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
 abstract class KochbuchDatabase : RoomDatabase() {
     abstract fun recipeDao(): RecipeDao
     abstract fun categoryDao(): CategoryDao
+    abstract fun planDao(): PlanDao
 
     companion object {
         val DEFAULT_CATEGORIES = listOf("Salat", "Hauptgericht", "Süßes", "Soßen")
 
         fun create(context: Context): KochbuchDatabase =
             Room.databaseBuilder(context, KochbuchDatabase::class.java, "kochbuch.db")
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         DEFAULT_CATEGORIES.forEachIndexed { index, name ->

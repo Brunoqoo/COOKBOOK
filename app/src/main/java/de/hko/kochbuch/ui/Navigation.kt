@@ -22,6 +22,7 @@ object Routes {
     const val SCAN = "scan"
     const val CATEGORIES = "categories"
     const val SETTINGS = "settings"
+    const val PLAN = "plan"
 
     fun detail(id: String) = "recipe/$id"
     fun edit(id: String) = "edit/$id"
@@ -45,6 +46,11 @@ fun AppNavigation(container: AppContainer) {
                 container.pendingScanImages.value = inc.uris
                 nav.navigate(Routes.SCAN)
             }
+            is Incoming.Pdf -> {
+                container.pendingScanImages.value = emptyList()
+                container.pendingScanPdf.value = inc.uri
+                nav.navigate(Routes.SCAN)
+            }
             null -> Unit
         }
         container.incoming.value = null
@@ -65,6 +71,14 @@ fun AppNavigation(container: AppContainer) {
                     nav.navigate(Routes.SCAN)
                 },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
+                onPlan = { nav.navigate(Routes.PLAN) },
+            )
+        }
+        composable(Routes.PLAN) {
+            PlanScreen(
+                container = container,
+                onBack = { nav.popBackStack() },
+                onOpenRecipe = { nav.navigate(Routes.detail(it)) },
             )
         }
         composable(

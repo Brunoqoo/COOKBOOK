@@ -11,6 +11,7 @@ import de.hko.kochbuch.importer.BackupManager
 import de.hko.kochbuch.importer.ClaudeClient
 import de.hko.kochbuch.importer.OcrScanner
 import de.hko.kochbuch.importer.WebImporter
+import de.hko.kochbuch.importer.WebViewFetcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -19,6 +20,7 @@ import java.util.concurrent.TimeUnit
 sealed interface Incoming {
     data class Link(val url: String) : Incoming
     data class Images(val uris: List<Uri>) : Incoming
+    data class Pdf(val uri: Uri) : Incoming
 }
 
 class AppContainer(app: Application) {
@@ -33,7 +35,7 @@ class AppContainer(app: Application) {
     val repository = RecipeRepository(db, images)
     val settings = Settings(app)
     val claude = ClaudeClient(app, http, settings)
-    val webImporter = WebImporter(http, claude)
+    val webImporter = WebImporter(http, claude, WebViewFetcher(app))
     val ocr = OcrScanner(app)
     val backup = BackupManager(app, repository)
 
@@ -42,6 +44,9 @@ class AppContainer(app: Application) {
 
     /** Fotos, die an den Scan-Bildschirm übergeben werden. */
     val pendingScanImages = MutableStateFlow<List<Uri>>(emptyList())
+
+    /** PDF, die an den Scan-Bildschirm übergeben wird. */
+    val pendingScanPdf = MutableStateFlow<Uri?>(null)
 
     /** Geteilter Link/Fotos, auf die die Navigation reagiert. */
     val incoming = MutableStateFlow<Incoming?>(null)

@@ -93,3 +93,29 @@ class Converters {
     fun toList(json: String): List<String> =
         if (json.isBlank()) emptyList() else Json.decodeFromString(listSerializer, json)
 }
+
+/** Eintrag im Wochenplan: ein Rezept oder ein freier Text ("Pizza bestellen"). */
+@Entity(
+    tableName = "plan_entries",
+    foreignKeys = [
+        ForeignKey(
+            entity = RecipeEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["recipeId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("recipeId")],
+)
+data class PlanEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val recipeId: String?,
+    val note: String = "",
+    val position: Int = 0,
+)
+
+data class PlanItem(
+    @Embedded val entry: PlanEntry,
+    @Relation(parentColumn = "recipeId", entityColumn = "id")
+    val recipe: RecipeEntity?,
+)

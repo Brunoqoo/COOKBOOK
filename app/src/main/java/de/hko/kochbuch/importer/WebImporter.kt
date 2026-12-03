@@ -20,23 +20,36 @@ import java.io.IOException
 class WebImporter(
     private val http: OkHttpClient,
     private val claude: ClaudeClient,
+    private val browser: WebViewFetcher,
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     suspend fun import(rawUrl: String, categories: List<String>): RecipeDraft {
         val url = normalize(rawUrl)
-        val doc = withContext(Dispatchers.IO) { fetch(url) }
 
-        fromJsonLd(doc, url)?.let { if (it.ingredients.isNotEmpty()) return it }
-        fromMicrodata(doc, url)?.let { if (it.ingredients.isNotEmpty()) return it }
+        // 1. Versuch: normaler Abruf
+        val direct = runCatching { withContext(Dispatchers.IO) { fetch(url) } }
+        direct.getOrNull()?.let { doc -> structured(doc, url)?.let { return it } }
 
+        // 2. Versuch: wie ein Browser laden (für Seiten, die einfache Abrufe blocken)
+        val viaBrowser = runCatching {
+            val html = browser.fetchHtml(url)
+            if (html.isBlank()) throw IOException("Seite war leer")
+            Jsoup.parse(html, url)
+        }
+        viaBrowser.getOrNull()?.let { doc -> structured(doc, url)?.let { return it } }
+
+        val doc = viaBrowser.getOrNull() ?: direct.getOrNull()
+            ?: throw IOException(
+                "Seite konnte nicht geladen werden: " +
+                    (direct.exceptionOrNull()?.message ?: viaBrowser.exceptionOrNull()?.message ?: "unbekannter Fehler"),
+            )
+
+        // 3. Versuch: Seitentext von Claude auslesen lassen
         if (claude.isConfigured()) {
             val text = pageText(doc)
             val draft = claude.recipeFromText(text, categories)
-            return draft.copy(
-                sourceUrl = url,
-                imageUrl = doc.selectFirst("meta[property=og:image]")?.attr("abs:content")?.ifBlank { null },
-            )
+            return draft.copy(sourceUrl = url, imageUrl = ogImage(doc))
         }
         throw IOException(
             "Auf dieser Seite wurde kein Rezept im Standardformat gefunden. " +
@@ -44,9 +57,21 @@ class WebImporter(
         )
     }
 
+    private fun structured(doc: Document, url: String): RecipeDraft? {
+        fromJsonLd(doc, url)?.let { if (it.ingredients.isNotEmpty()) return it }
+        fromMicrodata(doc, url)?.let { if (it.ingredients.isNotEmpty()) return it }
+        return null
+    }
+
     private fun normalize(url: String): String {
         val trimmed = url.trim()
-        return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "https://$trimmed"
+        val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "https://$trimmed"
+        // Tracking-Parameter (utm_…) entfernen
+        val uri = android.net.Uri.parse(withScheme)
+        val keep = uri.queryParameterNames.filterNot { it.startsWith("utm_") }
+        val builder = uri.buildUpon().clearQuery()
+        keep.forEach { name -> uri.getQueryParameters(name).forEach { builder.appendQueryParameter(name, it) } }
+        return builder.build().toString()
     }
 
     private fun fetch(url: String): Document {

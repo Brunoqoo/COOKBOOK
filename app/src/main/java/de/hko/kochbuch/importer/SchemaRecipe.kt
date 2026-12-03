@@ -119,7 +119,13 @@ object SchemaRecipe {
         if (text.isNullOrBlank()) return null to "Portionen"
         val m = Regex("(\\d+)\\s*([\\p{L}.]+)?").find(text) ?: return null to "Portionen"
         val n = m.groupValues[1].toIntOrNull()
-        val label = m.groupValues.getOrNull(2)?.takeIf { it.isNotBlank() && it.length > 2 } ?: "Portionen"
+        val raw = m.groupValues.getOrNull(2)?.takeIf { it.isNotBlank() && it.length > 2 }
+        val label = when {
+            raw == null -> "Portionen"
+            raw.startsWith("Portion", ignoreCase = true) -> "Portionen"
+            raw.startsWith("Person", ignoreCase = true) -> "Personen"
+            else -> raw
+        }
         return n to label
     }
 

@@ -2,6 +2,7 @@ package de.hko.kochbuch
 
 import de.hko.kochbuch.domain.CategoryGuesser
 import de.hko.kochbuch.importer.SchemaRecipe
+import de.hko.kochbuch.ui.RecipeLinks
 import de.hko.kochbuch.util.Links
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -85,5 +86,14 @@ class ImportTest {
         assertEquals("", Links.sourceName(null))
         assertEquals(false, Links.isWebUrl("Omas Backbuch"))
         assertEquals(true, Links.isWebUrl("chefkoch.de"))
+    }
+
+    @Test
+    fun recipeLinkDetection() {
+        assertEquals(true, RecipeLinks.isRecipe("https://www.chefkoch.de/rezepte/1872541304356249/Mittelalterliche-Rahmfladen.html"))
+        assertEquals(true, RecipeLinks.isRecipe("https://www.familienkost.de/rezept_quiche.html"))
+        assertEquals(false, RecipeLinks.isRecipe("https://www.chefkoch.de/rs/s0/kartoffelsuppe/Rezepte.html"))
+        assertEquals(false, RecipeLinks.isRecipe("https://www.chefkoch.de/rezepte/"))
+        assertEquals(false, RecipeLinks.isRecipe("https://www.familienkost.de/rezepte.php"))
     }
 }

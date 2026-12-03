@@ -4,6 +4,7 @@ import android.net.Uri
 import de.hko.kochbuch.data.RecipeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -36,11 +37,12 @@ class BatchImporter(
     val running: StateFlow<Boolean> = _running
     private var job: Job? = null
 
-    fun start(links: List<String>, pdfs: List<Pair<Uri, String>>, useAi: Boolean) {
-        if (_running.value) return
+    /** Startet den Import; false, wenn gerade schon einer läuft. */
+    fun start(links: List<String>, pdfs: List<Pair<Uri, String>>, useAi: Boolean): Boolean {
+        if (_running.value) return false
         val list = links.distinct().map { Item(label = it, url = it) } +
             pdfs.map { (uri, name) -> Item(label = name, pdf = uri) }
-        if (list.isEmpty()) return
+        if (list.isEmpty()) return false
         _items.value = list
         _running.value = true
         job = scope.launch {
@@ -59,6 +61,7 @@ class BatchImporter(
                                 }
                                 continue
                             }
+                            if (index > 0) delay(700) // Webseite nicht überlasten
                             val draft = web.import(url, categories)
                             val id = repository.saveDraft(draft, repository.guessCategoryIds(draft))
                             update(index) { it.copy(status = Status.DONE, message = draft.title, recipeId = id) }
@@ -77,6 +80,7 @@ class BatchImporter(
                 _running.value = false
             }
         }
+        return true
     }
 
     fun cancel() {

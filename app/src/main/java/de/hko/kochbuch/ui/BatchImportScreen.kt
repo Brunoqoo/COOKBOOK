@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -69,6 +70,7 @@ fun BatchImportScreen(
     onBack: () -> Unit,
     onOpenRecipe: (String) -> Unit,
     onSettings: () -> Unit,
+    onBrowser: () -> Unit,
 ) {
     val context = LocalContext.current
     val batch = container.batch
@@ -154,6 +156,12 @@ fun BatchImportScreen(
                             Icon(Icons.Default.PictureAsPdf, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                             Text("PDFs wählen")
                         }
+                    }
+                }
+                item {
+                    TextButton(onClick = onBrowser) {
+                        Icon(Icons.Default.Public, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                        Text("Im Browser sammeln (z. B. dein Chefkoch-Kochbuch)")
                     }
                 }
                 if (pdfs.isNotEmpty()) {

@@ -24,6 +24,8 @@ object Routes {
     const val SETTINGS = "settings"
     const val PLAN = "plan"
     const val SHOPPING = "shopping"
+    const val BROWSER = "browser?url={url}"
+    fun browser(url: String = "https://www.chefkoch.de/") = "browser?url=${Uri.encode(url)}"
     const val BATCH = "batch?pickPdf={pickPdf}"
     fun batch(pickPdf: Boolean = false) = "batch?pickPdf=$pickPdf"
 
@@ -76,6 +78,7 @@ fun AppNavigation(container: AppContainer) {
                 onPlan = { nav.navigate(Routes.PLAN) },
                 onBatch = { nav.navigate(Routes.batch()) },
                 onPdf = { nav.navigate(Routes.batch(pickPdf = true)) },
+                onBrowser = { nav.navigate(Routes.browser()) },
             )
         }
         composable(
@@ -88,6 +91,7 @@ fun AppNavigation(container: AppContainer) {
                 onBack = { nav.popBackStack() },
                 onOpenRecipe = { nav.navigate(Routes.detail(it)) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
+                onBrowser = { nav.navigate(Routes.browser()) },
             )
         }
         composable(Routes.PLAN) {
@@ -96,6 +100,19 @@ fun AppNavigation(container: AppContainer) {
                 onBack = { nav.popBackStack() },
                 onOpenRecipe = { nav.navigate(Routes.detail(it)) },
                 onShoppingList = { nav.navigate(Routes.SHOPPING) },
+            )
+        }
+        composable(
+            Routes.BROWSER,
+            arguments = listOf(navArgument("url") { type = NavType.StringType; defaultValue = "https://www.chefkoch.de/" }),
+        ) { entry ->
+            BrowserImportScreen(
+                container = container,
+                startUrl = entry.arguments?.getString("url") ?: "https://www.chefkoch.de/",
+                onBack = { nav.popBackStack() },
+                onImportStarted = {
+                    nav.navigate(Routes.batch()) { popUpTo(Routes.HOME) }
+                },
             )
         }
         composable(Routes.SHOPPING) {

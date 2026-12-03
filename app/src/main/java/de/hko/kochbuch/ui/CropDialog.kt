@@ -3,6 +3,8 @@ package de.hko.kochbuch.ui
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -13,15 +15,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Rotate90DegreesCw
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -49,8 +52,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import de.hko.kochbuch.data.ImageStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,9 +64,9 @@ import kotlin.math.roundToInt
 
 private enum class DragMode { NONE, MOVE, TL, TR, BL, BR }
 
-/** Foto zuschneiden und drehen. Liefert eine neue Bilddatei zurück. */
+/** Foto zuschneiden und drehen (Vollbild). Liefert eine neue Bilddatei zurück. */
 @Composable
-fun CropDialog(source: Uri, onDismiss: () -> Unit, onCropped: (Uri) -> Unit) {
+fun CropScreen(source: Uri, onDismiss: () -> Unit, onCropped: (Uri) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -82,8 +83,15 @@ fun CropDialog(source: Uri, onDismiss: () -> Unit, onCropped: (Uri) -> Unit) {
         }.onFailure { error = it.message }.getOrNull()
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
+    BackHandler(onBack = onDismiss)
+    run {
+        Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
+            Text(
+                "Ecken ziehen zum Zuschneiden, Rahmen verschieben zum Bewegen",
+                color = Color.White.copy(alpha = 0.8f),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            )
             Box(
                 Modifier.weight(1f).fillMaxWidth().padding(16.dp).onSizeChanged { boxSize = it },
                 contentAlignment = Alignment.Center,
@@ -181,22 +189,31 @@ fun CropDialog(source: Uri, onDismiss: () -> Unit, onCropped: (Uri) -> Unit) {
                 }
             }
             Row(
-                Modifier.fillMaxWidth().padding(12.dp),
+                Modifier.fillMaxWidth()
+                    .background(Color(0xFF1E1E1E))
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onDismiss) { Text("Abbrechen", color = Color.White) }
+                OutlinedButton(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)),
+                ) { Text("Abbrechen") }
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = {
-                    bitmap?.let { b ->
-                        val m = Matrix().apply { postRotate(90f) }
-                        bitmap = Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true)
-                        crop = Rect(0.04f, 0.04f, 0.96f, 0.96f)
-                    }
-                }, enabled = bitmap != null && !saving) {
-                    Icon(Icons.Default.Rotate90DegreesCw, null, Modifier.size(18.dp), tint = Color.White)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Drehen", color = Color.White)
+                OutlinedButton(
+                    onClick = {
+                        bitmap?.let { b ->
+                            val m = Matrix().apply { postRotate(90f) }
+                            bitmap = Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true)
+                            crop = Rect(0.04f, 0.04f, 0.96f, 0.96f)
+                        }
+                    },
+                    enabled = bitmap != null && !saving,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)),
+                ) {
+                    Icon(Icons.Default.Rotate90DegreesCw, "Drehen", Modifier.size(20.dp))
                 }
                 Button(onClick = {
                     val b = bitmap

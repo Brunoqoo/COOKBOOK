@@ -213,20 +213,27 @@ fun ScanScreen(
     var error by remember { mutableStateOf<String?>(null) }
     val apiKey by container.settings.apiKey.collectAsState(initial = "")
 
+    /** Fotos hinzufügen – ohne gewähltes Rezeptbild wird automatisch das erste Foto genommen. */
+    fun addPhotos(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        photos.addAll(uris.map { ScanPhoto(it) })
+        if (coverIndex !in photos.indices) coverIndex = 0
+    }
+
     LaunchedEffect(Unit) {
-        photos.addAll(container.pendingScanImages.value.map { ScanPhoto(it) })
+        addPhotos(container.pendingScanImages.value)
         container.pendingScanImages.value = emptyList()
     }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
-        photos.addAll(uris.map { ScanPhoto(it) })
+        addPhotos(uris)
         error = null
     }
     var cameraTarget by remember { mutableStateOf<Uri?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val target = cameraTarget
         if (ok && target != null) {
-            photos.add(ScanPhoto(target))
+            addPhotos(listOf(target))
             cropIndex = photos.lastIndex // direkt zuschneiden anbieten
         }
         error = null
@@ -235,7 +242,8 @@ fun ScanScreen(
     fun removeAt(index: Int) {
         photos.removeAt(index)
         coverIndex = when {
-            coverIndex == index -> -1
+            photos.isEmpty() -> -1
+            coverIndex == index -> 0
             coverIndex > index -> coverIndex - 1
             else -> coverIndex
         }
@@ -267,6 +275,21 @@ fun ScanScreen(
         }
     }
 
+    // Zuschneiden als Vollbild
+    val cropPhoto = cropIndex?.let { photos.getOrNull(it) }
+    if (cropIndex != null && cropPhoto != null) {
+        val index = cropIndex!!
+        CropScreen(
+            source = cropPhoto.uri,
+            onDismiss = { cropIndex = null },
+            onCropped = { uri ->
+                photos[index] = cropPhoto.copy(uri = uri)
+                cropIndex = null
+            },
+        )
+        return
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -283,7 +306,8 @@ fun ScanScreen(
         ) {
             Text(
                 "Fotografiere das Rezept – auch mehrere Seiten und gern ein Foto vom fertigen Gericht. " +
-                    "Tippe auf ein Foto zum Zuschneiden. Mit dem Stern wählst du das Rezeptbild.",
+                    "Tippe auf ein Foto zum Zuschneiden. Das Foto mit Stern wird das Rezeptbild (Standard: das erste) – " +
+                    "beim Foto vom fertigen Gericht das T ausschalten, dann wird es automatisch das Rezeptbild.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -345,7 +369,11 @@ fun ScanScreen(
                                 }
                                 IconToggleButton(
                                     checked = photo.readText,
-                                    onCheckedChange = { photos[index] = photo.copy(readText = it) },
+                                    onCheckedChange = {
+                                        photos[index] = photo.copy(readText = it)
+                                        // "Nur Bild" = vermutlich das Foto vom fertigen Gericht
+                                        if (!it) coverIndex = index
+                                    },
                                 ) {
                                     Icon(
                                         if (photo.readText) Icons.Default.TextFields else Icons.Default.TextFields,
@@ -401,21 +429,6 @@ fun ScanScreen(
         }
     }
 
-    cropIndex?.let { index ->
-        val photo = photos.getOrNull(index)
-        if (photo == null) {
-            cropIndex = null
-        } else {
-            CropDialog(
-                source = photo.uri,
-                onDismiss = { cropIndex = null },
-                onCropped = { uri ->
-                    photos[index] = photo.copy(uri = uri)
-                    cropIndex = null
-                },
-            )
-        }
-    }
 }
 
 @Composable

@@ -82,7 +82,7 @@ interface CategoryDao {
 @Database(
     entities = [RecipeEntity::class, CategoryEntity::class, RecipeCategoryCrossRef::class],
     version = 1,
-    exportSchema = true,
+    exportSchema = false,
 )
 @TypeConverters(Converters::class)
 abstract class KochbuchDatabase : RoomDatabase() {

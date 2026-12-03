@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Einfacher Kochtopf mit Dampf -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Dampf -->
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M44,34 C40,30 48,27 44,22 M54,34 C50,30 58,27 54,22 M64,34 C60,30 68,27 64,22" />
+    <!-- Deckel -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M32,44 L76,44 Q76,40 72,40 L36,40 Q32,40 32,44 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M50,36 L58,36 L58,40 L50,40 Z" />
+    <!-- Topf -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M34,47 L74,47 L72,72 Q71,78 65,78 L43,78 Q37,78 36,72 Z" />
+    <!-- Griffe -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M26,50 L34,50 L34,55 L26,55 Q24,52.5 26,50 Z M74,50 L82,50 Q84,52.5 82,55 L74,55 Z" />
+</vector>

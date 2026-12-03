@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kochbuch</string>
+    <string name="share_import_label">Rezept importieren</string>
+    <string name="share_scan_label">Rezept scannen</string>
+</resources>

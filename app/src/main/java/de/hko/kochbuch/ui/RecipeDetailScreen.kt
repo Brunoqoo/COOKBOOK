@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
@@ -76,6 +77,7 @@ import de.hko.kochbuch.AppContainer
 import de.hko.kochbuch.data.RecipeEntity
 import de.hko.kochbuch.domain.IngredientParser
 import de.hko.kochbuch.util.Bring
+import de.hko.kochbuch.util.Links
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -266,19 +268,34 @@ fun RecipeDetailScreen(
                     Text(r.notes, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            r.sourceUrl?.let { url ->
+            r.sourceUrl?.let { source ->
                 item {
                     Spacer(Modifier.height(16.dp))
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    TextButton(
-                        onClick = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                        },
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(Uri.parse(url).host ?: url, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (Links.isWebUrl(source)) {
+                        TextButton(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Links.webUrl(source))))
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(Links.sourceName(source), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    } else {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.MenuBook, null, Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Quelle: $source", style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -341,7 +358,8 @@ private fun BringDialog(recipe: RecipeEntity, lines: List<String>, servings: Int
                     )
                     Spacer(Modifier.height(8.dp))
                 }
-                if (recipe.sourceUrl != null) {
+                val webSource = recipe.sourceUrl?.takeIf { Links.isWebUrl(it) }?.let { Links.webUrl(it) }
+                if (webSource != null) {
                     Text(
                         "Bring-Import übernimmt das Originalrezept von der Webseite (für $servings ${recipe.servingsLabel}). " +
                             "In Bring kannst du dann abwählen, was du schon hast.",
@@ -350,7 +368,7 @@ private fun BringDialog(recipe: RecipeEntity, lines: List<String>, servings: Int
                     Spacer(Modifier.height(8.dp))
                     Button(
                         onClick = {
-                            Bring.importFromUrl(context, recipe.sourceUrl, recipe.servings, servings)
+                            Bring.importFromUrl(context, webSource, recipe.servings, servings)
                             onDismiss()
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -389,7 +407,7 @@ private fun shareRecipe(context: android.content.Context, r: RecipeEntity, ingre
             appendLine("Zubereitung:")
             r.steps.forEachIndexed { i, s -> appendLine("${i + 1}. $s") }
         }
-        r.sourceUrl?.let { appendLine(); appendLine(it) }
+        r.sourceUrl?.let { appendLine(); appendLine(if (Links.isWebUrl(it)) it else "Quelle: $it") }
     }
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"

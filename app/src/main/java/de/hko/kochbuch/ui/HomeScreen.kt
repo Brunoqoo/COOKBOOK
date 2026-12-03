@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import de.hko.kochbuch.AppContainer
 import de.hko.kochbuch.data.RecipeWithCategories
+import de.hko.kochbuch.util.Links
 import kotlinx.coroutines.launch
 
 private const val FAVORITES = -1L
@@ -103,7 +104,7 @@ fun HomeScreen(
     var source by rememberSaveable { mutableStateOf<String?>(null) }
     var sourceMenu by remember { mutableStateOf(false) }
     val sources = remember(recipes) {
-        recipes.orEmpty().groupingBy { sourceOf(it.recipe.sourceUrl) }.eachCount()
+        recipes.orEmpty().groupingBy { Links.sourceName(it.recipe.sourceUrl) }.eachCount()
             .toList().sortedWith(compareBy({ it.first.isEmpty() }, { -it.second }, { it.first }))
     }
     var menuOpen by remember { mutableStateOf(false) }
@@ -119,7 +120,7 @@ fun HomeScreen(
             val matchesQuery = q.isEmpty() ||
                 r.recipe.title.contains(q, ignoreCase = true) ||
                 r.recipe.ingredients.any { it.contains(q, ignoreCase = true) }
-            val matchesSource = source == null || sourceOf(r.recipe.sourceUrl) == source
+            val matchesSource = source == null || Links.sourceName(r.recipe.sourceUrl) == source
             matchesCategory && matchesQuery && matchesSource
         }
     }
@@ -214,7 +215,7 @@ fun HomeScreen(
                                     Text(
                                         when (source) {
                                             null -> "Quelle"
-                                            "" -> "Ohne Link"
+                                            "" -> "Ohne Quelle"
                                             else -> source!!
                                         },
                                     )
@@ -229,7 +230,7 @@ fun HomeScreen(
                                 )
                                 sources.forEach { (name, count) ->
                                     DropdownMenuItem(
-                                        text = { Text("${if (name.isEmpty()) "Ohne Link (Foto, PDF, eigene)" else name}  ($count)") },
+                                        text = { Text("${if (name.isEmpty()) "Ohne Quelle" else name}  ($count)") },
                                         onClick = { source = name; sourceMenu = false },
                                         trailingIcon = if (source == name) {
                                             { Icon(Icons.Default.Check, null) }
@@ -391,9 +392,3 @@ fun EmptyState(title: String, text: String) {
     }
 }
 
-/** Webseite eines Links ohne "www." – leer, wenn das Rezept keinen Link hat. */
-fun sourceOf(url: String?): String {
-    if (url.isNullOrBlank()) return ""
-    val host = runCatching { android.net.Uri.parse(url).host }.getOrNull() ?: return ""
-    return host.removePrefix("www.").removePrefix("m.").lowercase()
-}

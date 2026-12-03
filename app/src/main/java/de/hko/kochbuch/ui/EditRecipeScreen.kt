@@ -69,6 +69,7 @@ import coil.compose.AsyncImage
 import de.hko.kochbuch.AppContainer
 import de.hko.kochbuch.data.RecipeDraft
 import de.hko.kochbuch.data.toDraft
+import de.hko.kochbuch.util.Links
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -86,6 +87,13 @@ fun EditRecipeScreen(
     val snackbar = remember { SnackbarHostState() }
     val categoriesFlow = remember { container.repository.observeCategories() }
     val categories by categoriesFlow.collectAsState(initial = emptyList())
+    val recipesFlow = remember { container.repository.observeRecipes() }
+    val allRecipes by recipesFlow.collectAsState(initial = emptyList())
+    val knownSources = remember(allRecipes) {
+        allRecipes.mapNotNull { it.recipe.sourceUrl }.filter { !Links.isWebUrl(it) }
+            .map { Links.sourceName(it) }.filter { it.isNotEmpty() }
+            .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+    }
 
     var loaded by remember { mutableStateOf(false) }
     var base by remember { mutableStateOf(RecipeDraft()) }
@@ -346,9 +354,23 @@ fun EditRecipeScreen(
             )
             OutlinedTextField(
                 value = sourceUrl, onValueChange = { sourceUrl = it; dirty = true },
-                label = { Text("Quelle (Link)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                label = { Text("Quelle") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Link oder z. B. „Omas Backbuch, S. 12“") },
+                supportingText = { Text("Wird zum Filtern nach Quelle genutzt (Seitenzahl wird dabei ignoriert)") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
+            // Schon benutzte Kochbücher zum Antippen
+            val suggestions = knownSources.filter {
+                it.isNotEmpty() && !Links.isWebUrl(it) && it != Links.sourceName(sourceUrl) &&
+                    (sourceUrl.isBlank() || it.contains(sourceUrl.trim(), ignoreCase = true))
+            }.take(8)
+            if (suggestions.isNotEmpty() && !Links.isWebUrl(sourceUrl)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    suggestions.forEach { name ->
+                        AssistChip(onClick = { sourceUrl = name; dirty = true }, label = { Text(name) })
+                    }
+                }
+            }
             Spacer(Modifier.height(48.dp))
         }
     }

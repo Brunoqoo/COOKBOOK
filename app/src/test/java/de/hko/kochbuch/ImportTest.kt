@@ -74,4 +74,16 @@ class ImportTest {
         assertEquals(listOf("Süßes"), CategoryGuesser.guess("Bananenbrot", emptyList(), cats))
         assertEquals(listOf("Hauptgericht"), CategoryGuesser.guess("Pilzauflauf", listOf("Hauptspeise"), cats))
     }
+
+    @Test
+    fun sourceNames() {
+        assertEquals("chefkoch.de", Links.sourceName("https://www.chefkoch.de/rezepte/1/x.html"))
+        assertEquals("familienkost.de", Links.sourceName("www.familienkost.de/rezept_quiche.html"))
+        assertEquals("Omas Backbuch", Links.sourceName("Omas Backbuch, S. 12"))
+        assertEquals("Omas Backbuch", Links.sourceName("Omas Backbuch Seite 40"))
+        assertEquals("Dr. Oetker Backen macht Freude", Links.sourceName("Dr. Oetker Backen macht Freude"))
+        assertEquals("", Links.sourceName(null))
+        assertEquals(false, Links.isWebUrl("Omas Backbuch"))
+        assertEquals(true, Links.isWebUrl("chefkoch.de"))
+    }
 }

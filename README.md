@@ -20,6 +20,6 @@ Eigene Android-App zum Sammeln und Organisieren von Kochrezepten.
 
 ## Neue Version veröffentlichen
 
-Ein Tag `vX.Y.Z` auf `main` startet die GitHub Action, die die signierte APK baut und als Release veröffentlicht.
+Neue Versionsnummer in `version.txt` eintragen und auf `main` pushen – die GitHub Action baut die signierte APK und veröffentlicht sie als Release `vX.Y.Z`.
 
 Benötigte Repository-Secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.

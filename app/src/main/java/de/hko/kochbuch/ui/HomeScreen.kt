@@ -25,6 +25,9 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Link
@@ -96,9 +99,16 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
+    // null = alle Quellen, "" = ohne Link, sonst Webseite (z. B. "chefkoch.de")
+    var source by rememberSaveable { mutableStateOf<String?>(null) }
+    var sourceMenu by remember { mutableStateOf(false) }
+    val sources = remember(recipes) {
+        recipes.orEmpty().groupingBy { sourceOf(it.recipe.sourceUrl) }.eachCount()
+            .toList().sortedWith(compareBy({ it.first.isEmpty() }, { -it.second }, { it.first }))
+    }
     var menuOpen by remember { mutableStateOf(false) }
 
-    val filtered = remember(recipes, query, selected) {
+    val filtered = remember(recipes, query, selected, source) {
         val q = query.trim()
         recipes.orEmpty().filter { r ->
             val matchesCategory = when (selected) {
@@ -109,7 +119,8 @@ fun HomeScreen(
             val matchesQuery = q.isEmpty() ||
                 r.recipe.title.contains(q, ignoreCase = true) ||
                 r.recipe.ingredients.any { it.contains(q, ignoreCase = true) }
-            matchesCategory && matchesQuery
+            val matchesSource = source == null || sourceOf(r.recipe.sourceUrl) == source
+            matchesCategory && matchesQuery && matchesSource
         }
     }
 
@@ -187,7 +198,47 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
-                    FilterChip(selected = selected == null, onClick = { selected = null }, label = { Text("Alle") })
+                    FilterChip(
+                        selected = selected == null && source == null,
+                        onClick = { selected = null; source = null },
+                        label = { Text("Alle") },
+                    )
+                }
+                if (sources.size > 1) {
+                    item {
+                        Box {
+                            FilterChip(
+                                selected = source != null,
+                                onClick = { sourceMenu = true },
+                                label = {
+                                    Text(
+                                        when (source) {
+                                            null -> "Quelle"
+                                            "" -> "Ohne Link"
+                                            else -> source!!
+                                        },
+                                    )
+                                },
+                                leadingIcon = { Icon(Icons.Default.Public, null, Modifier.size(18.dp)) },
+                                trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(18.dp)) },
+                            )
+                            DropdownMenu(expanded = sourceMenu, onDismissRequest = { sourceMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Alle Quellen") },
+                                    onClick = { source = null; sourceMenu = false },
+                                )
+                                sources.forEach { (name, count) ->
+                                    DropdownMenuItem(
+                                        text = { Text("${if (name.isEmpty()) "Ohne Link (Foto, PDF, eigene)" else name}  ($count)") },
+                                        onClick = { source = name; sourceMenu = false },
+                                        trailingIcon = if (source == name) {
+                                            { Icon(Icons.Default.Check, null) }
+                                        } else null,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 item {
                     FilterChip(
@@ -338,4 +389,11 @@ fun EmptyState(title: String, text: String) {
             textAlign = TextAlign.Center,
         )
     }
+}
+
+/** Webseite eines Links ohne "www." – leer, wenn das Rezept keinen Link hat. */
+fun sourceOf(url: String?): String {
+    if (url.isNullOrBlank()) return ""
+    val host = runCatching { android.net.Uri.parse(url).host }.getOrNull() ?: return ""
+    return host.removePrefix("www.").removePrefix("m.").lowercase()
 }

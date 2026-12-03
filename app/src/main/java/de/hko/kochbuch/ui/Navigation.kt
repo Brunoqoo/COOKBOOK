@@ -23,6 +23,7 @@ object Routes {
     const val CATEGORIES = "categories"
     const val SETTINGS = "settings"
     const val PLAN = "plan"
+    const val SHOPPING = "shopping"
     const val BATCH = "batch?pickPdf={pickPdf}"
     fun batch(pickPdf: Boolean = false) = "batch?pickPdf=$pickPdf"
 
@@ -94,7 +95,11 @@ fun AppNavigation(container: AppContainer) {
                 container = container,
                 onBack = { nav.popBackStack() },
                 onOpenRecipe = { nav.navigate(Routes.detail(it)) },
+                onShoppingList = { nav.navigate(Routes.SHOPPING) },
             )
+        }
+        composable(Routes.SHOPPING) {
+            ShoppingListScreen(container = container, onBack = { nav.popBackStack() })
         }
         composable(
             Routes.DETAIL,

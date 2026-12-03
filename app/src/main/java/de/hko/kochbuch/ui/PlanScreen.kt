@@ -31,8 +31,10 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -72,7 +74,12 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlanScreen(container: AppContainer, onBack: () -> Unit, onOpenRecipe: (String) -> Unit) {
+fun PlanScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+    onOpenRecipe: (String) -> Unit,
+    onShoppingList: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val planFlow = remember { container.repository.observePlan() }
     val plan by planFlow.collectAsState(initial = null)
@@ -134,9 +141,19 @@ fun PlanScreen(container: AppContainer, onBack: () -> Unit, onOpenRecipe: (Strin
             }
             HorizontalDivider()
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                    Text("Rezept hinzufügen")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                        Text("Rezept")
+                    }
+                    Button(
+                        onClick = onShoppingList,
+                        enabled = plan.orEmpty().any { it.recipe != null },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Default.ShoppingCart, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                        Text("Einkaufsliste")
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(

@@ -211,7 +211,11 @@ object OcrRecipeParser {
                 val pageHeaders = headers.filter { it.first.page == page }
                 val width = pageWidth[page] ?: 1f
                 for (l in pageLines) {
-                    headers.firstOrNull { it.first === l }?.let { result[l] = it.second; continue }
+                    val ownHeader = headers.firstOrNull { it.first === l }
+                    if (ownHeader != null) {
+                        result[l] = ownHeader.second
+                        continue
+                    }
                     val above = pageHeaders.filter { (h, _) -> h.top <= l.top + l.height * 0.3f }
                     val sameColumn = above.filter { (h, _) -> abs(h.left - l.left) < width * 0.22f }
                     val chosen = (sameColumn.ifEmpty { above }).maxByOrNull { it.first.top }

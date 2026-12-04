@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -97,13 +99,13 @@ fun PlanScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Wochenplan") },
+                title = { Text(stringResource(R.string.weekly_plan)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
                 actions = {
                     if (!plan.isNullOrEmpty()) {
-                        IconButton(onClick = { confirmClear = true }) { Icon(Icons.Default.DeleteSweep, "Alle entfernen") }
+                        IconButton(onClick = { confirmClear = true }) { Icon(Icons.Default.DeleteSweep, stringResource(R.string.remove_all)) }
                     }
                 },
             )
@@ -119,8 +121,7 @@ fun PlanScreen(
                 if (plan != null && items.isEmpty()) {
                     item {
                         Text(
-                            "Noch nichts geplant. Füge hier oder im Rezept über das Listen-Symbol " +
-                                "die Gerichte hinzu, die du als Nächstes kochen willst.",
+                            stringResource(R.string.plan_empty),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -144,7 +145,7 @@ fun PlanScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                        Text("Rezept")
+                        Text(stringResource(R.string.fab_recipe))
                     }
                     Button(
                         onClick = onShoppingList,
@@ -152,14 +153,14 @@ fun PlanScreen(
                         modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Default.ShoppingCart, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                        Text("Einkaufsliste")
+                        Text(stringResource(R.string.shopping_list))
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = note,
                         onValueChange = { note = it },
-                        placeholder = { Text("Oder freier Eintrag, z. B. „Reste“") },
+                        placeholder = { Text(stringResource(R.string.plan_note_hint)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(
@@ -170,7 +171,7 @@ fun PlanScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     FilledTonalIconButton(onClick = { addNote() }, enabled = note.isNotBlank()) {
-                        Icon(Icons.Default.Add, "Eintrag hinzufügen")
+                        Icon(Icons.Default.Add, stringResource(R.string.plan_add_entry))
                     }
                 }
             }
@@ -191,15 +192,15 @@ fun PlanScreen(
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Plan leeren?") },
-            text = { Text("Alle Einträge werden aus dem Wochenplan entfernt. Die Rezepte bleiben erhalten.") },
+            title = { Text(stringResource(R.string.plan_clear_title)) },
+            text = { Text(stringResource(R.string.plan_clear_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
                     scope.launch { container.repository.clearPlan() }
-                }) { Text("Leeren") }
+                }) { Text(stringResource(R.string.clear)) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -249,14 +250,14 @@ private fun PlanRow(
             )
             Column {
                 IconButton(onClick = onUp, enabled = canMoveUp, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.KeyboardArrowUp, "Nach oben")
+                    Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.move_up))
                 }
                 IconButton(onClick = onDown, enabled = canMoveDown, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.KeyboardArrowDown, "Nach unten")
+                    Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.move_down))
                 }
             }
             FilledTonalIconButton(onClick = onDone) {
-                Icon(Icons.Default.Check, "Gekocht – entfernen")
+                Icon(Icons.Default.Check, stringResource(R.string.plan_cooked))
             }
         }
     }
@@ -271,13 +272,13 @@ private fun RecipePickerDialog(container: AppContainer, onDismiss: () -> Unit, o
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rezept wählen") },
+        title = { Text(stringResource(R.string.choose_recipe)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Suchen") },
+                    placeholder = { Text(stringResource(R.string.search)) },
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -297,6 +298,6 @@ private fun RecipePickerDialog(container: AppContainer, onDismiss: () -> Unit, o
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

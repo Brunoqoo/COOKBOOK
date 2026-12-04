@@ -1,5 +1,7 @@
 package de.hko.kochbuch.importer
 
+import de.hko.kochbuch.util.AppText
+import de.hko.kochbuch.R
 import android.content.Context
 import android.net.Uri
 import de.hko.kochbuch.data.RecipeEntity
@@ -102,7 +104,7 @@ class BackupManager(
         }
 
         val out = context.contentResolver.openOutputStream(target)
-            ?: throw IOException("Datei konnte nicht geschrieben werden")
+            ?: throw IOException(AppText.get(R.string.err_write_file))
         ZipOutputStream(out).use { zip ->
             zip.putNextEntry(ZipEntry("recipes.json"))
             zip.write(json.encodeToString(JsonObject.serializer(), root).toByteArray())
@@ -122,7 +124,7 @@ class BackupManager(
     suspend fun import(source: Uri): ImportResult = withContext(Dispatchers.IO) {
         var recipesJson: String? = null
         val input = context.contentResolver.openInputStream(source)
-            ?: throw IOException("Datei konnte nicht geöffnet werden")
+            ?: throw IOException(AppText.get(R.string.err_open_file))
         ZipInputStream(input).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
@@ -140,9 +142,9 @@ class BackupManager(
                 entry = zip.nextEntry
             }
         }
-        val text = recipesJson ?: throw IOException("Keine Kochbuch-Sicherung (recipes.json fehlt)")
+        val text = recipesJson ?: throw IOException(AppText.get(R.string.err_no_backup))
         val root = json.parseToJsonElement(text).jsonObject
-        if (root["format"]?.jsonPrimitive?.content != FORMAT) throw IOException("Unbekanntes Dateiformat")
+        if (root["format"]?.jsonPrimitive?.content != FORMAT) throw IOException(AppText.get(R.string.err_unknown_format))
 
         (root["categories"] as? JsonArray)?.forEach { repository.addCategory(it.jsonPrimitive.content) }
 

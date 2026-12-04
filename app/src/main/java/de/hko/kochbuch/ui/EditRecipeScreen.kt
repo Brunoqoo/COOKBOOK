@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.R
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -127,7 +129,7 @@ fun EditRecipeScreen(
             val pending = container.pendingDraft.value
             container.pendingDraft.value = null
             if (pending != null) dirty = true
-            pending ?: RecipeDraft()
+            pending ?: RecipeDraft(servingsLabel = context.getString(R.string.default_servings_label))
         }
         base = draft
         title = draft.title
@@ -154,7 +156,7 @@ fun EditRecipeScreen(
 
     fun save() {
         if (title.isBlank()) {
-            scope.launch { snackbar.showSnackbar("Bitte einen Titel eingeben") }
+            scope.launch { snackbar.showSnackbar(context.getString(R.string.enter_title)) }
             return
         }
         saving = true
@@ -178,7 +180,7 @@ fun EditRecipeScreen(
             val id = runCatching { container.repository.saveDraft(draft, selectedCategories) }
             saving = false
             id.onSuccess { onDone(it) }
-                .onFailure { snackbar.showSnackbar("Speichern fehlgeschlagen: ${it.message}") }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.save_failed, it.message ?: "")) }
         }
     }
 
@@ -199,10 +201,10 @@ fun EditRecipeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (recipeId == null) "Neues Rezept" else "Bearbeiten") },
+                title = { Text(if (recipeId == null) stringResource(R.string.new_recipe) else stringResource(R.string.edit)) },
                 navigationIcon = {
                     IconButton(onClick = { if (dirty) confirmDiscard = true else onCancel() }) {
-                        Icon(Icons.Default.Close, "Abbrechen")
+                        Icon(Icons.Default.Close, stringResource(R.string.cancel))
                     }
                 },
                 actions = {
@@ -213,7 +215,7 @@ fun EditRecipeScreen(
                         TextButton(onClick = { save() }, enabled = loaded) {
                             Icon(Icons.Default.Check, null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Speichern")
+                            Text(stringResource(R.string.save))
                         }
                     }
                 },
@@ -248,36 +250,36 @@ fun EditRecipeScreen(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    Text("Kein Bild", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.no_image), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
                     pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }) {
-                    Icon(Icons.Default.Image, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Galerie")
+                    Icon(Icons.Default.Image, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.gallery))
                 }
                 OutlinedButton(onClick = {
                     val uri = newCameraUri(context)
                     cameraTarget = uri
                     takePhoto.launch(uri)
                 }) {
-                    Icon(Icons.Default.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Kamera")
+                    Icon(Icons.Default.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.camera))
                 }
                 if (imageModel != null) {
                     IconButton(onClick = { imageUri = null; imageUrl = null; imageFile = null; dirty = true }) {
-                        Icon(Icons.Default.Delete, "Bild entfernen")
+                        Icon(Icons.Default.Delete, stringResource(R.string.remove_image))
                     }
                 }
             }
 
             OutlinedTextField(
                 value = title, onValueChange = { title = it; dirty = true },
-                label = { Text("Titel") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.title)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
 
-            Text("Kategorien", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.categories), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 categories.forEach { c ->
                     FilterChip(
@@ -292,12 +294,12 @@ fun EditRecipeScreen(
                 }
                 AssistChip(
                     onClick = { newCategoryDialog = true },
-                    label = { Text("Neu") },
+                    label = { Text(stringResource(R.string.new)) },
                     leadingIcon = { Icon(Icons.Default.Add, null, Modifier.size(18.dp)) },
                 )
                 AssistChip(
                     onClick = onManageCategories,
-                    label = { Text("Verwalten") },
+                    label = { Text(stringResource(R.string.manage)) },
                     leadingIcon = { Icon(Icons.Default.Settings, null, Modifier.size(18.dp)) },
                 )
             }
@@ -306,57 +308,57 @@ fun EditRecipeScreen(
                 OutlinedTextField(
                     value = servings,
                     onValueChange = { v -> servings = v.filter { it.isDigit() }.take(3); dirty = true },
-                    label = { Text("Menge für") }, singleLine = true,
+                    label = { Text(stringResource(R.string.amount_for)) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
                     value = servingsLabel, onValueChange = { servingsLabel = it; dirty = true },
-                    label = { Text("Einheit") }, singleLine = true,
-                    placeholder = { Text("Portionen") },
+                    label = { Text(stringResource(R.string.unit)) }, singleLine = true,
+                    placeholder = { Text(stringResource(R.string.default_servings_label)) },
                     modifier = Modifier.weight(2f),
                 )
             }
 
             OutlinedTextField(
                 value = ingredientsText, onValueChange = { ingredientsText = it; dirty = true },
-                label = { Text("Zutaten") },
+                label = { Text(stringResource(R.string.ingredients)) },
                 supportingText = {
-                    Text("Eine Zutat pro Zeile, Menge zuerst: „200 g Mehl“. Überschrift mit Doppelpunkt: „Für den Teig:“")
+                    Text(stringResource(R.string.ingredients_help))
                 },
                 minLines = 6, modifier = Modifier.fillMaxWidth(),
             )
 
             OutlinedTextField(
                 value = stepsText, onValueChange = { stepsText = it; dirty = true },
-                label = { Text("Zubereitung") },
-                supportingText = { Text("Schritte durch eine Leerzeile trennen") },
+                label = { Text(stringResource(R.string.directions)) },
+                supportingText = { Text(stringResource(R.string.steps_help)) },
                 minLines = 6, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(prepTime, { prepTime = it; dirty = true }, Modifier.weight(1f),
-                    label = { Text("Vorbereitung") }, singleLine = true)
+                    label = { Text(stringResource(R.string.prep)) }, singleLine = true)
                 OutlinedTextField(cookTime, { cookTime = it; dirty = true }, Modifier.weight(1f),
-                    label = { Text("Kochen") }, singleLine = true)
+                    label = { Text(stringResource(R.string.cook)) }, singleLine = true)
                 OutlinedTextField(totalTime, { totalTime = it; dirty = true }, Modifier.weight(1f),
-                    label = { Text("Gesamt") }, singleLine = true)
+                    label = { Text(stringResource(R.string.total)) }, singleLine = true)
             }
 
             OutlinedTextField(
                 value = description, onValueChange = { description = it; dirty = true },
-                label = { Text("Beschreibung") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.description)) }, minLines = 2, modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = notes, onValueChange = { notes = it; dirty = true },
-                label = { Text("Notizen") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.notes)) }, minLines = 2, modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = sourceUrl, onValueChange = { sourceUrl = it; dirty = true },
-                label = { Text("Quelle") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Link oder z. B. „Omas Backbuch, S. 12“") },
-                supportingText = { Text("Wird zum Filtern nach Quelle genutzt (Seitenzahl wird dabei ignoriert)") },
+                label = { Text(stringResource(R.string.filter_source)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.source_hint)) },
+                supportingText = { Text(stringResource(R.string.source_help)) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             // Schon benutzte Kochbücher zum Antippen
@@ -378,22 +380,22 @@ fun EditRecipeScreen(
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Änderungen verwerfen?") },
-            text = { Text("Was du eingegeben hast, geht verloren.") },
+            title = { Text(stringResource(R.string.discard_title)) },
+            text = { Text(stringResource(R.string.discard_text)) },
             confirmButton = {
-                TextButton(onClick = { confirmDiscard = false; onCancel() }) { Text("Verwerfen") }
+                TextButton(onClick = { confirmDiscard = false; onCancel() }) { Text(stringResource(R.string.discard)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) { Text("Weiter bearbeiten") }
+                TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.keep_editing)) }
             },
         )
     }
 
     if (newCategoryDialog) {
         TextInputDialog(
-            title = "Neue Kategorie",
+            title = stringResource(R.string.new_category),
             initial = "",
-            confirmLabel = "Anlegen",
+            confirmLabel = stringResource(R.string.create),
             onDismiss = { newCategoryDialog = false },
             onConfirm = { name ->
                 newCategoryDialog = false
@@ -446,6 +448,6 @@ fun TextInputDialog(
             )
         },
         confirmButton = { TextButton(onClick = { onConfirm(value.trim()) }) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

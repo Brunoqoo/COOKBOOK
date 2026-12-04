@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.net.Uri
@@ -87,7 +89,7 @@ fun CropScreen(source: Uri, onDismiss: () -> Unit, onCropped: (Uri) -> Unit) {
     run {
         Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
             Text(
-                "Ecken ziehen zum Zuschneiden, Rahmen verschieben zum Bewegen",
+                stringResource(R.string.crop_hint),
                 color = Color.White.copy(alpha = 0.8f),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
@@ -199,7 +201,7 @@ fun CropScreen(source: Uri, onDismiss: () -> Unit, onCropped: (Uri) -> Unit) {
                     onClick = onDismiss,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)),
-                ) { Text("Abbrechen") }
+                ) { Text(stringResource(R.string.cancel)) }
                 Spacer(Modifier.weight(1f))
                 OutlinedButton(
                     onClick = {
@@ -213,7 +215,7 @@ fun CropScreen(source: Uri, onDismiss: () -> Unit, onCropped: (Uri) -> Unit) {
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)),
                 ) {
-                    Icon(Icons.Default.Rotate90DegreesCw, "Drehen", Modifier.size(20.dp))
+                    Icon(Icons.Default.Rotate90DegreesCw, stringResource(R.string.rotate), Modifier.size(20.dp))
                 }
                 Button(onClick = {
                     val b = bitmap
@@ -236,7 +238,7 @@ fun CropScreen(source: Uri, onDismiss: () -> Unit, onCropped: (Uri) -> Unit) {
                 }, enabled = bitmap != null && !saving) {
                     Icon(Icons.Default.Check, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Fertig")
+                    Text(stringResource(R.string.done))
                 }
             }
         }

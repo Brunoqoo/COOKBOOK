@@ -1,5 +1,7 @@
 package de.hko.kochbuch.data
 
+import de.hko.kochbuch.util.AppText
+import de.hko.kochbuch.R
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -139,7 +141,7 @@ class ImageStore(private val context: Context, private val http: OkHttpClient) {
                 val sample = sampleSize(opts.outWidth, opts.outHeight, maxSide)
                 context.contentResolver.openInputStream(uri).use {
                     BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-                } ?: error("Bild konnte nicht gelesen werden")
+                } ?: error(AppText.get(R.string.err_image))
             }
         }
     }
@@ -203,7 +205,7 @@ class RecipeRepository(
         val now = System.currentTimeMillis()
         val entity = RecipeEntity(
             id = id,
-            title = draft.title.trim().ifEmpty { "Ohne Titel" },
+            title = draft.title.trim().ifEmpty { AppText.get(R.string.untitled) },
             description = draft.description.trim(),
             servings = draft.servings.coerceAtLeast(1),
             servingsLabel = draft.servingsLabel.trim().ifEmpty { "Portionen" },

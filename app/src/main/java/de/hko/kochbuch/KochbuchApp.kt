@@ -14,6 +14,7 @@ import de.hko.kochbuch.importer.OcrScanner
 import de.hko.kochbuch.importer.PdfImporter
 import de.hko.kochbuch.importer.WebImporter
 import de.hko.kochbuch.importer.WebViewFetcher
+import de.hko.kochbuch.util.AppText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,6 +69,7 @@ class KochbuchApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppText.init(this)
         container = AppContainer(this)
     }
 }

@@ -1,5 +1,11 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.util.AppLanguage
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalContext
+import de.hko.kochbuch.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -93,9 +99,9 @@ fun CategoriesScreen(container: AppContainer, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Kategorien") },
+                title = { Text(stringResource(R.string.categories)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
             )
         },
@@ -108,14 +114,14 @@ fun CategoriesScreen(container: AppContainer, onBack: () -> Unit) {
                 ) {
                     OutlinedTextField(
                         value = newName, onValueChange = { newName = it },
-                        label = { Text("Neue Kategorie") }, singleLine = true,
+                        label = { Text(stringResource(R.string.new_category)) }, singleLine = true,
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { add() }),
                     )
                     Spacer(Modifier.width(8.dp))
                     FilledTonalButton(onClick = { add() }, enabled = newName.isNotBlank()) {
-                        Icon(Icons.Default.Add, "Hinzufügen")
+                        Icon(Icons.Default.Add, stringResource(R.string.add))
                     }
                 }
             }
@@ -127,13 +133,13 @@ fun CategoriesScreen(container: AppContainer, onBack: () -> Unit) {
                             IconButton(
                                 onClick = { scope.launch { container.repository.moveCategory(c, -1) } },
                                 enabled = index > 0,
-                            ) { Icon(Icons.Default.KeyboardArrowUp, "Nach oben") }
+                            ) { Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.move_up)) }
                             IconButton(
                                 onClick = { scope.launch { container.repository.moveCategory(c, 1) } },
                                 enabled = index < categories.lastIndex,
-                            ) { Icon(Icons.Default.KeyboardArrowDown, "Nach unten") }
-                            IconButton(onClick = { renaming = c }) { Icon(Icons.Default.Edit, "Umbenennen") }
-                            IconButton(onClick = { deleting = c }) { Icon(Icons.Default.Delete, "Löschen") }
+                            ) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.move_down)) }
+                            IconButton(onClick = { renaming = c }) { Icon(Icons.Default.Edit, stringResource(R.string.rename)) }
+                            IconButton(onClick = { deleting = c }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
                         }
                     },
                 )
@@ -144,9 +150,9 @@ fun CategoriesScreen(container: AppContainer, onBack: () -> Unit) {
 
     renaming?.let { c ->
         TextInputDialog(
-            title = "Kategorie umbenennen",
+            title = stringResource(R.string.rename_category),
             initial = c.name,
-            confirmLabel = "Speichern",
+            confirmLabel = stringResource(R.string.save),
             onDismiss = { renaming = null },
             onConfirm = { name ->
                 renaming = null
@@ -157,15 +163,15 @@ fun CategoriesScreen(container: AppContainer, onBack: () -> Unit) {
     deleting?.let { c ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("„${c.name}“ löschen?") },
-            text = { Text("Die Rezepte bleiben erhalten, sie verlieren nur diese Kategorie.") },
+            title = { Text(stringResource(R.string.delete_category_title, c.name)) },
+            text = { Text(stringResource(R.string.delete_category_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     deleting = null
                     scope.launch { container.repository.deleteCategory(c.id) }
-                }) { Text("Löschen") }
+                }) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -179,6 +185,7 @@ fun SettingsScreen(
     onImportBrowser: () -> Unit,
     onManageCategories: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val storedKey by container.settings.apiKey.collectAsState(initial = "")
@@ -200,7 +207,7 @@ fun SettingsScreen(
                 val result = runCatching { container.backup.export(uri) }
                 busy = false
                 snackbar.showSnackbar(
-                    result.fold({ "$it Rezepte gesichert" }, { "Export fehlgeschlagen: ${it.message}" }),
+                    result.fold({ context.getString(R.string.export_done, it) }, { context.getString(R.string.export_failed, it.message ?: "") }),
                 )
             }
         }
@@ -213,8 +220,8 @@ fun SettingsScreen(
                 busy = false
                 snackbar.showSnackbar(
                     result.fold(
-                        { "${it.added} neu, ${it.updated} aktualisiert, ${it.skipped} unverändert" },
-                        { "Import fehlgeschlagen: ${it.message}" },
+                        { context.getString(R.string.import_result, it.added, it.updated, it.skipped) },
+                        { context.getString(R.string.import_failed, it.message ?: "") },
                     ),
                 )
             }
@@ -224,9 +231,9 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Einstellungen") },
+                title = { Text(stringResource(R.string.settings)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
             )
         },
@@ -238,89 +245,115 @@ fun SettingsScreen(
         ) {
             OutlinedButton(onClick = onManageCategories, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Category, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                Text("Kategorien verwalten")
+                Text(stringResource(R.string.manage_categories))
             }
 
             HorizontalDivider()
-            Text("Sicherung", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
+            val currentLanguage = remember { AppLanguage.current() }
+            Column {
+                AppLanguage.options.forEach { tag ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { if (tag != currentLanguage) AppLanguage.set(tag) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = tag == currentLanguage,
+                            onClick = { if (tag != currentLanguage) AppLanguage.set(tag) },
+                        )
+                        Text(
+                            when (tag) {
+                                "de" -> "Deutsch"
+                                "en" -> "English"
+                                else -> stringResource(R.string.language_system)
+                            },
+                        )
+                    }
+                }
+            }
             Text(
-                "Exportiert alle Rezepte mit Fotos als ZIP-Datei (Rezepte im schema.org-Format). " +
-                    "Speichere sie z. B. in der Cloud oder auf dem PC.",
+                stringResource(R.string.language_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            HorizontalDivider()
+            Text(stringResource(R.string.backup), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.backup_help),
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     val date = SimpleDateFormat("yyyy-MM-dd", Locale.GERMANY).format(Date())
-                    exportLauncher.launch("Kochbuch-$date.zip")
+                    exportLauncher.launch(context.getString(R.string.app_name_title) + "-$date.zip")
                 }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Upload, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Exportieren")
+                    Icon(Icons.Default.Upload, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.export))
                 }
                 OutlinedButton(onClick = {
                     importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed"))
                 }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("ZIP einlesen")
+                    Icon(Icons.Default.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.import_zip))
                 }
             }
 
             HorizontalDivider()
-            Text("Import", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.import_section), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Viele Rezepte auf einmal übernehmen. Schon vorhandene Rezepte werden übersprungen.",
+                stringResource(R.string.import_help),
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedButton(onClick = onImportPdfs, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.PictureAsPdf, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                Text("PDF-Rezepte einlesen (mehrere)")
+                Text(stringResource(R.string.import_pdfs_many))
             }
             OutlinedButton(onClick = onImportBrowser, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Public, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                Text("Chefkoch-Kochbuch / Webseite sammeln")
+                Text(stringResource(R.string.import_browser))
             }
 
             HorizontalDivider()
-            Text("KI-Erkennung (optional)", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.ai_section), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Mit einem eigenen Claude-API-Schlüssel (console.anthropic.com) liest die App fotografierte Rezepte " +
-                    "deutlich genauer aus, auch Handschrift. Kostet pro Scan etwa 1–3 Cent. " +
-                    "Der Schlüssel bleibt nur auf diesem Handy.",
+                stringResource(R.string.ai_help),
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedTextField(
                 value = key,
                 onValueChange = { key = it },
-                label = { Text("Claude-API-Schlüssel") },
+                label = { Text(stringResource(R.string.api_key)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
                     IconButton(onClick = { showKey = !showKey }) {
-                        Icon(if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Anzeigen")
+                        Icon(if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, stringResource(R.string.show))
                     }
                 },
             )
             OutlinedTextField(
                 value = model,
                 onValueChange = { model = it },
-                label = { Text("Modell") },
+                label = { Text(stringResource(R.string.model)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                supportingText = { Text("Standard: ${Settings.DEFAULT_MODEL}") },
+                supportingText = { Text(stringResource(R.string.default_model, Settings.DEFAULT_MODEL)) },
             )
             Button(
                 onClick = {
                     scope.launch {
                         container.settings.setApiKey(key)
                         container.settings.setModel(model.ifBlank { Settings.DEFAULT_MODEL })
-                        snackbar.showSnackbar("Gespeichert")
+                        snackbar.showSnackbar(context.getString(R.string.saved))
                     }
                 },
                 enabled = key != storedKey || model != storedModel,
-            ) { Text("Speichern") }
+            ) { Text(stringResource(R.string.save)) }
 
             HorizontalDivider()
             Spacer(Modifier.height(4.dp))
             Text(
-                "Kochbuch ${BuildConfig.VERSION_NAME}",
+                stringResource(R.string.app_name_title) + " " + BuildConfig.VERSION_NAME,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

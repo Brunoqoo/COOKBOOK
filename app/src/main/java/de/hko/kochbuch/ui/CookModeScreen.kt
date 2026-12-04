@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.R
+import androidx.compose.ui.res.stringResource
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,7 +82,7 @@ fun CookModeScreen(
                     Text(r?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kochmodus beenden") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cook_exit)) }
                 },
                 actions = {
                     if (r != null) {
@@ -148,7 +150,7 @@ private fun LazyListScope.ingredientItems(
     onToggle: (Int) -> Unit,
 ) {
     item {
-        Text("Zutaten", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
+        Text(stringResource(R.string.ingredients), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
     }
     itemsIndexed(ingredients) { i, ing ->
         IngredientRow(
@@ -171,7 +173,7 @@ private fun LazyListScope.stepItems(
 ) {
     item {
         Text(
-            "Zubereitung",
+            stringResource(R.string.directions),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
         )

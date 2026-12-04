@@ -1,5 +1,7 @@
 package de.hko.kochbuch.importer
 
+import de.hko.kochbuch.util.AppText
+import de.hko.kochbuch.R
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -21,11 +23,11 @@ object PdfPages {
     suspend fun render(context: Context, pdf: Uri, maxPages: Int = MAX_PAGES): List<Uri> = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "pdf").apply { mkdirs() }
         val fd = context.contentResolver.openFileDescriptor(pdf, "r")
-            ?: throw IOException("PDF konnte nicht geöffnet werden")
+            ?: throw IOException(AppText.get(R.string.err_pdf_open))
         val stamp = System.currentTimeMillis()
         try {
             PdfRenderer(fd).use { renderer ->
-                if (renderer.pageCount == 0) throw IOException("Die PDF hat keine Seiten")
+                if (renderer.pageCount == 0) throw IOException(AppText.get(R.string.err_pdf_empty))
                 (0 until minOf(renderer.pageCount, maxPages)).map { index ->
                     renderer.openPage(index).use { page ->
                         // Etwa 200 dpi, damit die Texterkennung gut lesen kann
@@ -43,7 +45,7 @@ object PdfPages {
                 }
             }
         } catch (e: SecurityException) {
-            throw IOException("Die PDF ist passwortgeschützt")
+            throw IOException(AppText.get(R.string.err_pdf_password))
         } finally {
             runCatching { fd.close() }
         }

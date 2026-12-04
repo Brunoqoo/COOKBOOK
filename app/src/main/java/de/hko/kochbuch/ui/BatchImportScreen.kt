@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.R
+import androidx.compose.ui.res.stringResource
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -110,9 +112,9 @@ fun BatchImportScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Mehrere Rezepte einlesen") },
+                title = { Text(stringResource(R.string.batch_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
             )
         },
@@ -125,8 +127,7 @@ fun BatchImportScreen(
             ) {
                 item {
                     Text(
-                        "Jeder Link und jede PDF wird ein eigenes Rezept und direkt gespeichert. " +
-                            "Kategorien werden automatisch vorgeschlagen – prüfen kannst du alles danach.",
+                        stringResource(R.string.batch_help),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -134,12 +135,12 @@ fun BatchImportScreen(
                     OutlinedTextField(
                         value = linksText,
                         onValueChange = { linksText = it },
-                        label = { Text("Links") },
-                        placeholder = { Text("Beliebiger Text mit Links – z. B. eine kopierte Liste") },
+                        label = { Text(stringResource(R.string.links)) },
+                        placeholder = { Text(stringResource(R.string.links_hint)) },
                         minLines = 4,
                         maxLines = 10,
                         modifier = Modifier.fillMaxWidth(),
-                        supportingText = { Text(if (links.isEmpty()) "Noch keine Links erkannt" else "${links.size} Links erkannt") },
+                        supportingText = { Text(if (links.isEmpty()) stringResource(R.string.no_links) else stringResource(R.string.n_links, links.size)) },
                     )
                 }
                 item {
@@ -150,18 +151,18 @@ fun BatchImportScreen(
                             }
                         }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.ContentPaste, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                            Text("Einfügen")
+                            Text(stringResource(R.string.paste))
                         }
                         FilledTonalButton(onClick = { pickPdfs.launch(arrayOf("application/pdf")) }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.PictureAsPdf, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                            Text("PDFs wählen")
+                            Text(stringResource(R.string.choose_pdfs))
                         }
                     }
                 }
                 item {
                     TextButton(onClick = onBrowser) {
                         Icon(Icons.Default.Public, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                        Text("Im Browser sammeln (z. B. dein Chefkoch-Kochbuch)")
+                        Text(stringResource(R.string.collect_in_browser))
                     }
                 }
                 if (pdfs.isNotEmpty()) {
@@ -170,7 +171,7 @@ fun BatchImportScreen(
                             headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leadingContent = { Icon(Icons.Default.PictureAsPdf, null) },
                             trailingContent = {
-                                IconButton(onClick = { pdfs.removeAt(index) }) { Icon(Icons.Default.Close, "Entfernen") }
+                                IconButton(onClick = { pdfs.removeAt(index) }) { Icon(Icons.Default.Close, stringResource(R.string.remove)) }
                             },
                         )
                     }
@@ -178,20 +179,20 @@ fun BatchImportScreen(
                 if (pdfs.isNotEmpty()) {
                     item {
                         Column {
-                            Text("Erkennung für PDFs", style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.pdf_recognition), style = MaterialTheme.typography.titleSmall)
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { useAi = false }) {
                                 RadioButton(selected = !useAi, onClick = { useAi = false })
-                                Text("Auf dem Handy (kostenlos)")
+                                Text(stringResource(R.string.on_phone_free))
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.clickable(enabled = apiKey.isNotBlank()) { useAi = true },
                             ) {
                                 RadioButton(selected = useAi, onClick = { useAi = true }, enabled = apiKey.isNotBlank())
-                                Text(if (apiKey.isNotBlank()) "Mit KI (genauer)" else "Mit KI – erst API-Schlüssel eintragen")
+                                Text(if (apiKey.isNotBlank()) stringResource(R.string.with_ai) else stringResource(R.string.with_ai_needs_key))
                             }
                             if (apiKey.isBlank()) {
-                                TextButton(onClick = onSettings) { Text("Zu den Einstellungen") }
+                                TextButton(onClick = onSettings) { Text(stringResource(R.string.to_settings)) }
                             }
                         }
                     }
@@ -202,7 +203,7 @@ fun BatchImportScreen(
                         onClick = { batch.start(links, pdfs.toList(), useAi) },
                         enabled = count > 0,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (count == 0) "Einlesen" else "$count Rezepte einlesen") }
+                    ) { Text(if (count == 0) stringResource(R.string.import_plain) else stringResource(R.string.import_n, count)) }
                 }
             }
         } else {
@@ -216,22 +217,20 @@ fun BatchImportScreen(
                         Spacer(Modifier.width(12.dp))
                     }
                     Text(
-                        buildString {
-                            append("$done von ${items.size} eingelesen")
-                            if (skipped > 0) append(", $skipped schon vorhanden")
-                            if (failed > 0) append(", $failed fehlgeschlagen")
-                        },
+                        stringResource(R.string.batch_progress, done, items.size) +
+                            (if (skipped > 0) stringResource(R.string.batch_skipped, skipped) else "") +
+                            (if (failed > 0) stringResource(R.string.batch_failed, failed) else ""),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.weight(1f),
                     )
                     if (running) {
-                        TextButton(onClick = { batch.cancel() }) { Text("Abbrechen") }
+                        TextButton(onClick = { batch.cancel() }) { Text(stringResource(R.string.cancel)) }
                     } else {
                         TextButton(onClick = {
                             batch.clear()
                             linksText = ""
                             pdfs.clear()
-                        }) { Text("Neu") }
+                        }) { Text(stringResource(R.string.new)) }
                     }
                 }
                 HorizontalDivider()
@@ -243,14 +242,14 @@ fun BatchImportScreen(
                             },
                             leadingContent = {
                                 when (item.status) {
-                                    Status.WAITING -> Icon(Icons.Default.HourglassEmpty, "wartet",
+                                    Status.WAITING -> Icon(Icons.Default.HourglassEmpty, stringResource(R.string.st_waiting),
                                         tint = MaterialTheme.colorScheme.outline)
                                     Status.RUNNING -> CircularProgressIndicator(Modifier.size(22.dp))
-                                    Status.DONE -> Icon(Icons.Default.CheckCircle, "fertig",
+                                    Status.DONE -> Icon(Icons.Default.CheckCircle, stringResource(R.string.st_done),
                                         tint = MaterialTheme.colorScheme.primary)
-                                    Status.SKIPPED -> Icon(Icons.Default.Redo, "übersprungen",
+                                    Status.SKIPPED -> Icon(Icons.Default.Redo, stringResource(R.string.st_skipped),
                                         tint = MaterialTheme.colorScheme.outline)
-                                    Status.FAILED -> Icon(Icons.Default.ErrorOutline, "Fehler",
+                                    Status.FAILED -> Icon(Icons.Default.ErrorOutline, stringResource(R.string.st_error),
                                         tint = MaterialTheme.colorScheme.error)
                                 }
                             },

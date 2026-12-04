@@ -1,5 +1,7 @@
 package de.hko.kochbuch.importer
 
+import de.hko.kochbuch.util.AppText
+import de.hko.kochbuch.R
 import de.hko.kochbuch.data.ImageStore
 import de.hko.kochbuch.data.RecipeDraft
 import de.hko.kochbuch.domain.OcrRecipeParser
@@ -35,15 +37,18 @@ class WebImporter(
         // 2. Versuch: wie ein Browser laden (für Seiten, die einfache Abrufe blocken)
         val viaBrowser = runCatching {
             val html = browser.fetchHtml(url)
-            if (html.isBlank()) throw IOException("Seite war leer")
+            if (html.isBlank()) throw IOException(AppText.get(R.string.err_page_empty))
             Jsoup.parse(html, url)
         }
         viaBrowser.getOrNull()?.let { doc -> structured(doc, url)?.let { return it } }
 
         val doc = viaBrowser.getOrNull() ?: direct.getOrNull()
             ?: throw IOException(
-                "Seite konnte nicht geladen werden: " +
-                    (direct.exceptionOrNull()?.message ?: viaBrowser.exceptionOrNull()?.message ?: "unbekannter Fehler"),
+                AppText.get(
+                    R.string.err_page_load,
+                    direct.exceptionOrNull()?.message ?: viaBrowser.exceptionOrNull()?.message
+                        ?: AppText.get(R.string.unknown_error),
+                ),
             )
 
         // 3. Versuch: Seitentext von Claude auslesen lassen
@@ -61,10 +66,7 @@ class WebImporter(
                 ?: parsed.title
             return parsed.toDraft().copy(title = title, sourceUrl = url, imageUrl = ogImage(doc))
         }
-        throw IOException(
-            "Auf dieser Seite wurde kein Rezept erkannt. " +
-                "Mit einem Claude-API-Schlüssel (Einstellungen) kann die App es trotzdem auslesen.",
-        )
+        throw IOException(AppText.get(R.string.err_no_recipe_on_page))
     }
 
     private fun structured(doc: Document, url: String): RecipeDraft? {
@@ -91,7 +93,7 @@ class WebImporter(
             .header("Accept-Language", "de-DE,de;q=0.9")
             .build()
         http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Seite konnte nicht geladen werden (${response.code})")
+            if (!response.isSuccessful) throw IOException(AppText.get(R.string.err_page_http, response.code))
             val html = response.body?.string().orEmpty()
             return Jsoup.parse(html, response.request.url.toString())
         }

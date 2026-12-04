@@ -4,14 +4,14 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import de.hko.kochbuch.ui.AppNavigation
 import de.hko.kochbuch.ui.KochbuchTheme
 import de.hko.kochbuch.util.Links
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     private val container get() = (application as KochbuchApp).container
 

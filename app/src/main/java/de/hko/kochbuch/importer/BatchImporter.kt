@@ -1,5 +1,7 @@
 package de.hko.kochbuch.importer
 
+import de.hko.kochbuch.util.AppText
+import de.hko.kochbuch.R
 import android.net.Uri
 import de.hko.kochbuch.data.RecipeRepository
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +59,7 @@ class BatchImporter(
                             val existing = repository.findBySourceUrl(url)
                             if (existing != null) {
                                 update(index) {
-                                    it.copy(status = Status.SKIPPED, message = "schon vorhanden", recipeId = existing)
+                                    it.copy(status = Status.SKIPPED, message = AppText.get(R.string.already_there), recipeId = existing)
                                 }
                                 continue
                             }
@@ -85,7 +87,7 @@ class BatchImporter(
 
     fun cancel() {
         job?.cancel()
-        _items.update { items -> items.map { if (it.status == Status.WAITING || it.status == Status.RUNNING) it.copy(status = Status.FAILED, message = "abgebrochen") else it } }
+        _items.update { items -> items.map { if (it.status == Status.WAITING || it.status == Status.RUNNING) it.copy(status = Status.FAILED, message = AppText.get(R.string.cancelled)) else it } }
     }
 
     fun clear() {

@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -128,16 +130,16 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Kochbuch", fontWeight = FontWeight.SemiBold) },
+                title = { Text(stringResource(R.string.app_name_title), fontWeight = FontWeight.SemiBold) },
                 actions = {
                     IconButton(onClick = onPlan) {
                         BadgedBox(badge = {
                             if (planned.isNotEmpty()) Badge { Text("${planned.size}") }
                         }) {
-                            Icon(Icons.AutoMirrored.Filled.ListAlt, "Wochenplan")
+                            Icon(Icons.AutoMirrored.Filled.ListAlt, stringResource(R.string.weekly_plan))
                         }
                     }
-                    IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Einstellungen") }
+                    IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.settings)) }
                 },
             )
         },
@@ -146,31 +148,31 @@ fun HomeScreen(
                 ExtendedFloatingActionButton(
                     onClick = { menuOpen = true },
                     icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text("Rezept") },
+                    text = { Text(stringResource(R.string.fab_recipe)) },
                 )
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("Foto scannen") },
+                        text = { Text(stringResource(R.string.menu_scan_photo)) },
                         leadingIcon = { Icon(Icons.Default.PhotoCamera, null) },
                         onClick = { menuOpen = false; onScan() },
                     )
                     DropdownMenuItem(
-                        text = { Text("Von Webseite (Link)") },
+                        text = { Text(stringResource(R.string.menu_from_link)) },
                         leadingIcon = { Icon(Icons.Default.Link, null) },
                         onClick = { menuOpen = false; onImportUrl() },
                     )
                     DropdownMenuItem(
-                        text = { Text("PDFs einlesen") },
+                        text = { Text(stringResource(R.string.menu_import_pdfs)) },
                         leadingIcon = { Icon(Icons.Default.PictureAsPdf, null) },
                         onClick = { menuOpen = false; onPdf() },
                     )
                     DropdownMenuItem(
-                        text = { Text("Mehrere Links auf einmal") },
+                        text = { Text(stringResource(R.string.menu_many_links)) },
                         leadingIcon = { Icon(Icons.Default.Link, null) },
                         onClick = { menuOpen = false; onBatch() },
                     )
                     DropdownMenuItem(
-                        text = { Text("Selbst eintippen") },
+                        text = { Text(stringResource(R.string.menu_type_in)) },
                         leadingIcon = { Icon(Icons.Default.Edit, null) },
                         onClick = { menuOpen = false; onNew() },
                     )
@@ -183,11 +185,11 @@ fun HomeScreen(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                placeholder = { Text("Rezept oder Zutat suchen") },
+                placeholder = { Text(stringResource(R.string.search_hint)) },
                 leadingIcon = { Icon(Icons.Default.Search, null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) { Icon(Icons.Default.Clear, "Leeren") }
+                        IconButton(onClick = { query = "" }) { Icon(Icons.Default.Clear, stringResource(R.string.clear)) }
                     }
                 },
                 singleLine = true,
@@ -202,7 +204,7 @@ fun HomeScreen(
                     FilterChip(
                         selected = selected == null && source == null,
                         onClick = { selected = null; source = null },
-                        label = { Text("Alle") },
+                        label = { Text(stringResource(R.string.filter_all)) },
                     )
                 }
                 if (sources.size > 1) {
@@ -214,8 +216,8 @@ fun HomeScreen(
                                 label = {
                                     Text(
                                         when (source) {
-                                            null -> "Quelle"
-                                            "" -> "Ohne Quelle"
+                                            null -> stringResource(R.string.filter_source)
+                                            "" -> stringResource(R.string.no_source)
                                             else -> source!!
                                         },
                                     )
@@ -225,12 +227,12 @@ fun HomeScreen(
                             )
                             DropdownMenu(expanded = sourceMenu, onDismissRequest = { sourceMenu = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("Alle Quellen") },
+                                    text = { Text(stringResource(R.string.all_sources)) },
                                     onClick = { source = null; sourceMenu = false },
                                 )
                                 sources.forEach { (name, count) ->
                                     DropdownMenuItem(
-                                        text = { Text("${if (name.isEmpty()) "Ohne Quelle" else name}  ($count)") },
+                                        text = { Text("${if (name.isEmpty()) stringResource(R.string.no_source) else name}  ($count)") },
                                         onClick = { source = name; sourceMenu = false },
                                         trailingIcon = if (source == name) {
                                             { Icon(Icons.Default.Check, null) }
@@ -245,7 +247,7 @@ fun HomeScreen(
                     FilterChip(
                         selected = selected == FAVORITES,
                         onClick = { selected = if (selected == FAVORITES) null else FAVORITES },
-                        label = { Text("Favoriten") },
+                        label = { Text(stringResource(R.string.favorites)) },
                         leadingIcon = { Icon(Icons.Default.Star, null, Modifier.size(18.dp)) },
                     )
                 }
@@ -261,10 +263,10 @@ fun HomeScreen(
             when {
                 recipes == null -> Unit
                 recipes!!.isEmpty() -> EmptyState(
-                    "Noch keine Rezepte",
-                    "Tippe unten rechts auf „Rezept“, um ein Foto zu scannen, einen Link zu importieren oder ein Rezept einzutippen.",
+                    stringResource(R.string.empty_title),
+                    stringResource(R.string.empty_text),
                 )
-                filtered.isEmpty() -> EmptyState("Nichts gefunden", "Andere Kategorie oder Suchbegriff probieren.")
+                filtered.isEmpty() -> EmptyState(stringResource(R.string.nothing_found), stringResource(R.string.nothing_found_text))
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(165.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
@@ -331,14 +333,14 @@ private fun RecipeCard(
             ) {
                 Icon(
                     if (planned) Icons.AutoMirrored.Filled.PlaylistAddCheck else Icons.AutoMirrored.Filled.PlaylistAdd,
-                    if (planned) "Vom Wochenplan entfernen" else "Zum Wochenplan",
+                    if (planned) stringResource(R.string.plan_remove) else stringResource(R.string.plan_add),
                     tint = if (planned) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp),
                 )
             }
             if (r.favorite) {
                 Icon(
-                    Icons.Default.Star, "Favorit",
+                    Icons.Default.Star, stringResource(R.string.favorite),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
                         .clip(MaterialTheme.shapes.small)

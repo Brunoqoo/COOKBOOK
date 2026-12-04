@@ -1,5 +1,7 @@
 package de.hko.kochbuch.importer
 
+import de.hko.kochbuch.util.AppText
+import de.hko.kochbuch.R
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -49,12 +51,12 @@ class PdfImporter(
 
     private fun readPdf(pdf: Uri): Pair<String, Uri?> {
         val input = context.contentResolver.openInputStream(pdf)
-            ?: throw IOException("PDF konnte nicht geöffnet werden")
+            ?: throw IOException(AppText.get(R.string.err_pdf_open))
         return input.use { stream ->
             val doc = try {
                 PDDocument.load(stream)
             } catch (e: Exception) {
-                throw IOException("PDF konnte nicht gelesen werden (${e.message})")
+                throw IOException(AppText.get(R.string.err_pdf_read, e.message ?: ""))
             }
             doc.use { d ->
                 val text = runCatching {

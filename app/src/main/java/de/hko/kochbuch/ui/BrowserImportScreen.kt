@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.R
+import androidx.compose.ui.res.stringResource
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
@@ -170,12 +172,12 @@ fun BrowserImportScreen(container: AppContainer, startUrl: String, onBack: () ->
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.Default.Close, "Schließen") }
+                    IconButton(onClick = onBack) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
                 },
                 actions = {
                     if (canGoBack) {
                         IconButton(onClick = { webView?.goBack() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Seite zurück")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.page_back))
                         }
                     }
                 },
@@ -186,9 +188,9 @@ fun BrowserImportScreen(container: AppContainer, startUrl: String, onBack: () ->
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).imePadding()) {
                     Text(
                         when {
-                            onPage.isEmpty() -> "Keine Rezepte auf dieser Seite – öffne z. B. dein Kochbuch oder eine Übersicht."
-                            newOnPage.isEmpty() -> "${onPage.size} Rezepte auf dieser Seite – alle schon gesammelt."
-                            else -> "${onPage.size} Rezepte auf dieser Seite gefunden."
+                            onPage.isEmpty() -> stringResource(R.string.browser_none)
+                            newOnPage.isEmpty() -> stringResource(R.string.browser_all_collected, onPage.size)
+                            else -> stringResource(R.string.browser_found, onPage.size)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -201,7 +203,7 @@ fun BrowserImportScreen(container: AppContainer, startUrl: String, onBack: () ->
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(Icons.Default.AddCircle, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                            Text(if (newOnPage.isEmpty()) "Sammeln" else "${newOnPage.size} sammeln")
+                            Text(if (newOnPage.isEmpty()) stringResource(R.string.collect) else stringResource(R.string.collect_n, newOnPage.size))
                         }
                         Button(
                             onClick = { showBasket = true },
@@ -209,7 +211,7 @@ fun BrowserImportScreen(container: AppContainer, startUrl: String, onBack: () ->
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(Icons.Default.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                            Text("${basket.size} importieren")
+                            Text(stringResource(R.string.import_count, basket.size))
                         }
                     }
                 }
@@ -256,11 +258,11 @@ fun BrowserImportScreen(container: AppContainer, startUrl: String, onBack: () ->
         val selected = remember(basket.toList()) { mutableStateListOf(*basket.map { true }.toTypedArray()) }
         AlertDialog(
             onDismissRequest = { showBasket = false },
-            title = { Text("${basket.size} Rezepte importieren?") },
+            title = { Text(stringResource(R.string.import_n_question, basket.size)) },
             text = {
                 Column {
                     Text(
-                        "Bereits vorhandene Rezepte werden übersprungen. Der Import läuft im Hintergrund weiter.",
+                        stringResource(R.string.browser_import_info),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Spacer(Modifier.size(8.dp))
@@ -290,15 +292,15 @@ fun BrowserImportScreen(container: AppContainer, startUrl: String, onBack: () ->
                         if (container.batch.start(urls, emptyList(), useAi = false)) {
                             onImportStarted()
                         } else {
-                            Toast.makeText(context, "Es läuft noch ein Import – bitte kurz warten", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.import_busy), Toast.LENGTH_LONG).show()
                         }
                     }
-                }) { Text("Importieren") }
+                }) { Text(stringResource(R.string.import_action)) }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { basket.clear(); showBasket = false }) { Text("Leeren") }
-                    TextButton(onClick = { showBasket = false }) { Text("Weiter sammeln") }
+                    TextButton(onClick = { basket.clear(); showBasket = false }) { Text(stringResource(R.string.clear)) }
+                    TextButton(onClick = { showBasket = false }) { Text(stringResource(R.string.keep_collecting)) }
                 }
             },
         )

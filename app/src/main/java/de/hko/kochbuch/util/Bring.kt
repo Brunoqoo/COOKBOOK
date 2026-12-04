@@ -1,5 +1,7 @@
 package de.hko.kochbuch.util
 
+import de.hko.kochbuch.util.AppText
+import de.hko.kochbuch.R
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -33,15 +35,15 @@ object Bring {
     fun shareList(context: Context, title: String, items: List<String>) {
         val text = items.joinToString("\n")
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Einkaufsliste", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText(AppText.get(R.string.shopping_list), text))
 
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, title)
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        val chooser = Intent.createChooser(send, "Einkaufsliste teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val chooser = Intent.createChooser(send, AppText.get(R.string.shopping_share_title)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)
-        Toast.makeText(context, "Liste ist auch in der Zwischenablage", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, AppText.get(R.string.list_in_clipboard), Toast.LENGTH_SHORT).show()
     }
 }

@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -74,9 +76,9 @@ fun ShoppingListScreen(container: AppContainer, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Einkaufsliste") },
+                title = { Text(stringResource(R.string.shopping_list)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
             )
         },
@@ -85,7 +87,7 @@ fun ShoppingListScreen(container: AppContainer, onBack: () -> Unit) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Button(
                         onClick = {
-                            val title = "Einkauf: " + recipes.joinToString(", ") { it.title }
+                            val title = context.getString(R.string.shopping_title, recipes.joinToString(", ") { it.title })
                             Bring.shareList(context, title, toBuy.map { it.text })
                         },
                         enabled = toBuy.isNotEmpty(),
@@ -93,14 +95,14 @@ fun ShoppingListScreen(container: AppContainer, onBack: () -> Unit) {
                     ) {
                         Icon(Icons.Default.ShoppingCart, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("${toBuy.size} Zutaten an Bring / teilen")
+                        Text(stringResource(R.string.shopping_share, toBuy.size))
                     }
                 }
             }
         },
     ) { padding ->
         if (plan != null && recipes.isEmpty()) {
-            EmptyState("Keine Rezepte im Plan", "Füge im Wochenplan Rezepte hinzu – dann entsteht hier die Einkaufsliste.")
+            EmptyState(stringResource(R.string.shopping_empty_title), stringResource(R.string.shopping_empty_text))
             return@Scaffold
         }
         LazyColumn(
@@ -114,7 +116,7 @@ fun ShoppingListScreen(container: AppContainer, onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "${recipes.size} ${if (recipes.size == 1) "Gericht" else "Gerichte"} – Portionen anpassen",
+                        if (recipes.size == 1) stringResource(R.string.shopping_dish_one) else stringResource(R.string.shopping_dishes, recipes.size),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.weight(1f),
                     )
@@ -144,13 +146,13 @@ fun ShoppingListScreen(container: AppContainer, onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Abhaken, was du schon hast",
+                        stringResource(R.string.shopping_have),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
                     if (have.values.any { it }) {
-                        TextButton(onClick = { have.clear() }) { Text("Zurücksetzen") }
+                        TextButton(onClick = { have.clear() }) { Text(stringResource(R.string.reset)) }
                     }
                 }
             }

@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +37,7 @@ import de.hko.kochbuch.domain.Ingredient
 fun ServingsStepper(servings: Int, label: String, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         FilledTonalIconButton(onClick = { if (servings > 1) onChange(servings - 1) }) {
-            Icon(Icons.Default.Remove, "Weniger")
+            Icon(Icons.Default.Remove, stringResource(R.string.less))
         }
         Text(
             "$servings $label",
@@ -44,7 +46,7 @@ fun ServingsStepper(servings: Int, label: String, onChange: (Int) -> Unit, modif
             modifier = Modifier.widthIn(min = 110.dp).padding(horizontal = 8.dp),
         )
         FilledTonalIconButton(onClick = { onChange(servings + 1) }) {
-            Icon(Icons.Default.Add, "Mehr")
+            Icon(Icons.Default.Add, stringResource(R.string.more))
         }
     }
 }

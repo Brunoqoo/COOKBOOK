@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.R
+import androidx.compose.ui.res.stringResource
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -131,9 +133,9 @@ fun ImportUrlScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Von Webseite importieren") },
+                title = { Text(stringResource(R.string.import_web_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
             )
         },
@@ -149,7 +151,7 @@ fun ImportUrlScreen(
                     url = if (v.length - url.length > 8) Links.extract(v) ?: v else v
                     error = null
                 },
-                label = { Text("Link zum Rezept") },
+                label = { Text(stringResource(R.string.recipe_link)) },
                 placeholder = { Text("https://www.chefkoch.de/rezepte/…") },
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
@@ -157,35 +159,34 @@ fun ImportUrlScreen(
                 keyboardActions = KeyboardActions(onGo = { start() }),
                 trailingIcon = {
                     IconButton(onClick = {
-                        if (!pasteFromClipboard()) error = "Die Zwischenablage ist leer"
+                        if (!pasteFromClipboard()) error = context.getString(R.string.clipboard_empty)
                     }) {
-                        Icon(Icons.Default.ContentPaste, "Einfügen")
+                        Icon(Icons.Default.ContentPaste, stringResource(R.string.paste))
                     }
                 },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
-                    if (!pasteFromClipboard()) error = "Die Zwischenablage ist leer"
+                    if (!pasteFromClipboard()) error = context.getString(R.string.clipboard_empty)
                 }, enabled = !busy, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Default.ContentPaste, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                    Text("Einfügen")
+                    Text(stringResource(R.string.paste))
                 }
                 Button(onClick = { start() }, enabled = !busy && url.isNotBlank(), modifier = Modifier.weight(1f)) {
-                    Text("Importieren")
+                    Text(stringResource(R.string.import_action))
                 }
             }
             if (busy) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp))
                     Spacer(Modifier.width(12.dp))
-                    Text("Rezept wird geladen …")
+                    Text(stringResource(R.string.loading_recipe))
                 }
             }
             error?.let { ErrorCard(it) }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Tipp: Im Browser oder in der Chefkoch-App auf „Teilen“ tippen und „Kochbuch“ wählen – " +
-                    "dann wird das Rezept direkt importiert.",
+                stringResource(R.string.share_tip),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -252,10 +253,10 @@ fun ScanScreen(
     fun run(useAi: Boolean) {
         val textPhotos = photos.filter { it.readText }.map { it.uri }
         if (textPhotos.isEmpty()) {
-            error = "Mindestens ein Foto muss zum Auslesen markiert sein"
+            error = context.getString(R.string.need_text_photo)
             return
         }
-        busy = if (useAi) "Claude liest das Rezept …" else "Text wird erkannt …"
+        busy = context.getString(if (useAi) R.string.ai_reading else R.string.ocr_reading)
         error = null
         val cover = photos.getOrNull(coverIndex)?.uri
         scope.launch {
@@ -293,9 +294,9 @@ fun ScanScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Rezept fotografieren") },
+                title = { Text(stringResource(R.string.scan_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
             )
         },
@@ -305,9 +306,7 @@ fun ScanScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Fotografiere das Rezept – auch mehrere Seiten und gern ein Foto vom fertigen Gericht. " +
-                    "Tippe auf ein Foto zum Zuschneiden. Das Foto mit Stern wird das Rezeptbild (Standard: das erste) – " +
-                    "beim Foto vom fertigen Gericht das T ausschalten, dann wird es automatisch das Rezeptbild.",
+                stringResource(R.string.scan_help),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -317,12 +316,12 @@ fun ScanScreen(
                     camera.launch(uri)
                 }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Default.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                    Text(if (photos.isEmpty()) "Kamera" else "Noch ein Foto")
+                    Text(if (photos.isEmpty()) stringResource(R.string.camera) else stringResource(R.string.another_photo))
                 }
                 FilledTonalButton(onClick = {
                     pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Image, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Galerie")
+                    Icon(Icons.Default.Image, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.gallery))
                 }
             }
 
@@ -340,14 +339,14 @@ fun ScanScreen(
                                     .clickable { cropIndex = index },
                             ) {
                                 AsyncImage(
-                                    model = photo.uri, contentDescription = "Foto ${index + 1}",
+                                    model = photo.uri, contentDescription = stringResource(R.string.photo_n, index + 1),
                                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                                 )
                                 IconButton(
                                     onClick = { removeAt(index) },
                                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp)
                                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.small),
-                                ) { Icon(Icons.Default.Close, "Entfernen", Modifier.size(18.dp)) }
+                                ) { Icon(Icons.Default.Close, stringResource(R.string.remove), Modifier.size(18.dp)) }
                                 Icon(
                                     Icons.Default.Crop, null,
                                     modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(24.dp)
@@ -362,7 +361,7 @@ fun ScanScreen(
                                 ) {
                                     Icon(
                                         if (index == coverIndex) Icons.Default.Star else Icons.Default.StarBorder,
-                                        "Als Rezeptbild",
+                                        stringResource(R.string.as_recipe_image),
                                         tint = if (index == coverIndex) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -377,7 +376,7 @@ fun ScanScreen(
                                 ) {
                                     Icon(
                                         if (photo.readText) Icons.Default.TextFields else Icons.Default.TextFields,
-                                        if (photo.readText) "Text wird ausgelesen" else "Nur Bild",
+                                        if (photo.readText) stringResource(R.string.text_is_read) else stringResource(R.string.image_only),
                                         tint = if (photo.readText) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.outline,
                                     )
@@ -385,10 +384,10 @@ fun ScanScreen(
                             }
                             Text(
                                 when {
-                                    index == coverIndex && !photo.readText -> "Rezeptbild"
-                                    index == coverIndex -> "Bild + Text"
-                                    photo.readText -> "Text"
-                                    else -> "ignoriert"
+                                    index == coverIndex && !photo.readText -> stringResource(R.string.tag_image)
+                                    index == coverIndex -> stringResource(R.string.tag_image_text)
+                                    photo.readText -> stringResource(R.string.tag_text)
+                                    else -> stringResource(R.string.tag_ignored)
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -406,20 +405,20 @@ fun ScanScreen(
                 } else {
                     Button(onClick = { run(useAi = false) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.DocumentScanner, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                        Text("Auf dem Handy erkennen (kostenlos)")
+                        Text(stringResource(R.string.recognize_free))
                     }
                     if (apiKey.isNotBlank()) {
                         OutlinedButton(onClick = { run(useAi = true) }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Default.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                            Text("Mit KI erkennen (genauer)")
+                            Text(stringResource(R.string.recognize_ai))
                         }
                     } else {
                         TextButton(onClick = onSettings) {
-                            Text("KI-Erkennung einrichten (Claude-API-Schlüssel) …")
+                            Text(stringResource(R.string.setup_ai))
                         }
                     }
                     Text(
-                        "Tipp: Schneide die Fotos auf das Rezept zu – Werbung, Buttons und Ränder verwirren die Erkennung.",
+                        stringResource(R.string.crop_tip),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

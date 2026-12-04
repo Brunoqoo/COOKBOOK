@@ -1,5 +1,8 @@
 package de.hko.kochbuch.importer
 
+import de.hko.kochbuch.util.AppLanguage
+import de.hko.kochbuch.util.AppText
+import de.hko.kochbuch.R
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -90,7 +93,7 @@ class ClaudeClient(
 
     private suspend fun ask(userContent: JsonObject, categories: List<String>): RecipeDraft {
         val key = settings.apiKeyNow()
-        if (key.isBlank()) throw IOException("Kein Claude-API-Schlüssel hinterlegt (Einstellungen)")
+        if (key.isBlank()) throw IOException(AppText.get(R.string.err_no_key))
         val model = settings.modelNow()
 
         val body = buildJsonObject {
@@ -121,10 +124,10 @@ class ClaudeClient(
                     }.getOrDefault(text.take(200))
                     throw IOException(
                         when (response.code) {
-                            401 -> "Claude-API-Schlüssel ist ungültig"
-                            404 -> "Modell \"$model\" nicht gefunden – bitte in den Einstellungen prüfen"
-                            429 -> "Zu viele Anfragen – bitte kurz warten"
-                            529, 503 -> "Claude ist gerade überlastet – bitte später nochmal"
+                            401 -> AppText.get(R.string.err_key_invalid)
+                            404 -> AppText.get(R.string.err_model, model)
+                            429 -> AppText.get(R.string.err_rate)
+                            529, 503 -> AppText.get(R.string.err_overloaded)
                             else -> "Claude-Fehler ${response.code}: $message"
                         },
                     )
@@ -141,7 +144,7 @@ class ClaudeClient(
 
         val start = answer.indexOf('{')
         val end = answer.lastIndexOf('}')
-        if (start < 0 || end <= start) throw IOException("Antwort von Claude war kein Rezept")
+        if (start < 0 || end <= start) throw IOException(AppText.get(R.string.err_not_recipe))
         val obj = json.parseToJsonElement(answer.substring(start, end + 1)).jsonObject
 
         obj["error"]?.let { throw IOException(it.jsonPrimitive.content) }
@@ -188,6 +191,6 @@ class ClaudeClient(
           Offensichtliche Erkennungs- oder Tippfehler korrigieren.
         - Sprache: Deutsch (wenn das Rezept in einer anderen Sprache ist, ins Deutsche übersetzen).
         - "categories": wähle passende aus dieser Liste (oder leer lassen): ${categories.joinToString(", ") { "\"$it\"" }}
-        - Wenn kein Rezept zu erkennen ist, antworte mit {"error": "kurze Begründung auf Deutsch"}.
+        - Wenn kein Rezept zu erkennen ist, antworte mit {"error": "kurze Begründung auf ${if (AppLanguage.effective(context) == "en") "Englisch" else "Deutsch"}"}.
     """.trimIndent()
 }

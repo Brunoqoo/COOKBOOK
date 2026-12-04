@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -105,7 +107,7 @@ fun RecipeDetailScreen(
     val data = loaded ?: run {
         Scaffold(topBar = {
             TopAppBar(title = {}, navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
             })
         }) { Box(Modifier.padding(it)) }
         return
@@ -122,29 +124,29 @@ fun RecipeDetailScreen(
             TopAppBar(
                 title = { Text(r.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
                 actions = {
                     IconButton(onClick = { scope.launch { container.repository.setFavorite(r.id, !r.favorite) } }) {
                         Icon(
                             if (r.favorite) Icons.Default.Star else Icons.Default.StarBorder,
-                            "Favorit",
+                            stringResource(R.string.favorite),
                             tint = if (r.favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Bearbeiten") }
+                    IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) }
                     Box {
-                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "Mehr") }
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text("Als Text teilen") },
+                                text = { Text(stringResource(R.string.share_as_text)) },
                                 onClick = {
                                     menuOpen = false
                                     shareRecipe(context, r, ingredients.map { it.format(factor) }, current)
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Löschen") },
+                                text = { Text(stringResource(R.string.delete)) },
                                 leadingIcon = { Icon(Icons.Default.Delete, null) },
                                 onClick = { menuOpen = false; confirmDelete = true },
                             )
@@ -184,10 +186,13 @@ fun RecipeDetailScreen(
                             data.categories.forEach { SuggestionChip(onClick = {}, label = { Text(it.name) }) }
                         }
                     }
+                    val prepLabel = stringResource(R.string.time_prep, r.prepTime)
+                    val cookLabel = stringResource(R.string.time_cook, r.cookTime)
+                    val totalLabel = stringResource(R.string.time_total, r.totalTime)
                     val times = listOfNotNull(
-                        r.prepTime.takeIf { it.isNotBlank() }?.let { "Vorbereitung $it" },
-                        r.cookTime.takeIf { it.isNotBlank() }?.let { "Kochen/Backen $it" },
-                        r.totalTime.takeIf { it.isNotBlank() }?.let { "Gesamt $it" },
+                        prepLabel.takeIf { r.prepTime.isNotBlank() },
+                        cookLabel.takeIf { r.cookTime.isNotBlank() },
+                        totalLabel.takeIf { r.totalTime.isNotBlank() },
                     )
                     if (times.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
@@ -204,23 +209,23 @@ fun RecipeDetailScreen(
                     Button(onClick = { onCook(current) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.RestaurantMenu, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Kochmodus")
+                        Text(stringResource(R.string.cook_mode))
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { showBring = true }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.ShoppingCart, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Einkaufen")
+                            Text(stringResource(R.string.shop))
                         }
                         val planClick = {
                             scope.launch {
                                 if (onPlan) {
                                     container.repository.removeRecipeFromPlan(r.id)
-                                    snackbar.showSnackbar("Vom Wochenplan entfernt")
+                                    snackbar.showSnackbar(context.getString(R.string.plan_removed))
                                 } else {
                                     container.repository.addToPlan(r.id)
-                                    snackbar.showSnackbar("Zum Wochenplan hinzugefügt")
+                                    snackbar.showSnackbar(context.getString(R.string.plan_added))
                                 }
                             }
                             Unit
@@ -229,20 +234,20 @@ fun RecipeDetailScreen(
                             FilledTonalButton(onClick = planClick, modifier = Modifier.weight(1f)) {
                                 Icon(Icons.AutoMirrored.Filled.PlaylistAddCheck, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Geplant")
+                                Text(stringResource(R.string.planned))
                             }
                         } else {
                             OutlinedButton(onClick = planClick, modifier = Modifier.weight(1f)) {
                                 Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Planen")
+                                Text(stringResource(R.string.plan_verb))
                             }
                         }
                     }
                 }
             }
             item {
-                SectionTitle("Zutaten")
+                SectionTitle(stringResource(R.string.ingredients))
                 ServingsStepper(
                     servings = current,
                     label = r.servingsLabel,
@@ -255,7 +260,7 @@ fun RecipeDetailScreen(
                 Box(Modifier.padding(horizontal = 16.dp)) { IngredientRow(ing, factor) }
             }
             if (r.steps.isNotEmpty()) {
-                item { SectionTitle("Zubereitung") }
+                item { SectionTitle(stringResource(R.string.directions)) }
                 itemsIndexed(r.steps) { index, step ->
                     Box(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
                         StepRow(numbers[index], step)
@@ -264,7 +269,7 @@ fun RecipeDetailScreen(
             }
             if (r.notes.isNotBlank()) {
                 item {
-                    SectionTitle("Notizen")
+                    SectionTitle(stringResource(R.string.notes))
                     Text(r.notes, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -293,7 +298,7 @@ fun RecipeDetailScreen(
                             Icon(Icons.AutoMirrored.Filled.MenuBook, null, Modifier.size(16.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.width(8.dp))
-                            Text("Quelle: $source", style = MaterialTheme.typography.bodyMedium,
+                            Text(stringResource(R.string.source_label, source), style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -305,8 +310,8 @@ fun RecipeDetailScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Rezept löschen?") },
-            text = { Text("„${r.title}“ wird endgültig gelöscht.") },
+            title = { Text(stringResource(R.string.delete_recipe_title)) },
+            text = { Text(stringResource(R.string.delete_recipe_text, r.title)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -314,9 +319,9 @@ fun RecipeDetailScreen(
                         container.repository.deleteRecipe(r.id)
                         onBack()
                     }
-                }) { Text("Löschen") }
+                }) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -347,12 +352,12 @@ private fun BringDialog(recipe: RecipeEntity, lines: List<String>, servings: Int
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Auf die Einkaufsliste") },
+        title = { Text(stringResource(R.string.bring_title)) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 if (!installed) {
                     Text(
-                        "Bring ist auf diesem Handy nicht installiert – die Liste kann trotzdem geteilt werden.",
+                        stringResource(R.string.bring_not_installed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -361,8 +366,7 @@ private fun BringDialog(recipe: RecipeEntity, lines: List<String>, servings: Int
                 val webSource = recipe.sourceUrl?.takeIf { Links.isWebUrl(it) }?.let { Links.webUrl(it) }
                 if (webSource != null) {
                     Text(
-                        "Bring-Import übernimmt das Originalrezept von der Webseite (für $servings ${recipe.servingsLabel}). " +
-                            "In Bring kannst du dann abwählen, was du schon hast.",
+                        stringResource(R.string.bring_import_info, servings, recipe.servingsLabel),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -372,12 +376,12 @@ private fun BringDialog(recipe: RecipeEntity, lines: List<String>, servings: Int
                             onDismiss()
                         },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Mit Bring importieren") }
+                    ) { Text(stringResource(R.string.bring_import)) }
                     Spacer(Modifier.height(12.dp))
                     HorizontalDivider()
                     Spacer(Modifier.height(8.dp))
                 }
-                Text("Was fehlt dir? Abhaken und als Liste teilen:", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.bring_select), style = MaterialTheme.typography.bodySmall)
                 lines.forEachIndexed { i, line ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = selected[i], onCheckedChange = { selected[i] = it })
@@ -390,9 +394,9 @@ private fun BringDialog(recipe: RecipeEntity, lines: List<String>, servings: Int
             TextButton(onClick = {
                 Bring.shareList(context, recipe.title, lines.filterIndexed { i, _ -> selected[i] })
                 onDismiss()
-            }) { Text("Liste teilen") }
+            }) { Text(stringResource(R.string.share_list)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -400,19 +404,19 @@ private fun shareRecipe(context: android.content.Context, r: RecipeEntity, ingre
     val text = buildString {
         appendLine(r.title)
         appendLine()
-        appendLine("Zutaten für $servings ${r.servingsLabel}:")
+        appendLine(context.getString(R.string.share_ingredients_for, servings, r.servingsLabel))
         ingredients.forEach { appendLine("• $it") }
         if (r.steps.isNotEmpty()) {
             appendLine()
-            appendLine("Zubereitung:")
+            appendLine(context.getString(R.string.share_directions))
             r.steps.forEachIndexed { i, s -> appendLine("${i + 1}. $s") }
         }
-        r.sourceUrl?.let { appendLine(); appendLine(if (Links.isWebUrl(it)) it else "Quelle: $it") }
+        r.sourceUrl?.let { appendLine(); appendLine(if (Links.isWebUrl(it)) it else context.getString(R.string.source_label, it)) }
     }
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, r.title)
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    context.startActivity(Intent.createChooser(send, "Rezept teilen"))
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.share_recipe)))
 }

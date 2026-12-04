@@ -1,5 +1,7 @@
 package de.hko.kochbuch.importer
 
+import de.hko.kochbuch.util.AppText
+import de.hko.kochbuch.R
 import android.content.Context
 import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
@@ -41,7 +43,7 @@ class OcrScanner(private val context: Context) {
                     blockIndex++
                 }
             }
-            if (lines.isEmpty()) throw IOException("Auf dem Foto wurde kein Text erkannt")
+            if (lines.isEmpty()) throw IOException(AppText.get(R.string.err_no_text))
             // Positionen nur nutzen, wenn alle Zeilen welche haben
             val usable = if (lines.all { it.hasBox }) lines else lines.map { it.copy(left = -1f, top = -1f) }
             return OcrRecipeParser.parseLines(usable).toDraft()

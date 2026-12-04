@@ -294,7 +294,7 @@ fun EditRecipeScreen(
                 }
                 AssistChip(
                     onClick = { newCategoryDialog = true },
-                    label = { Text(stringResource(R.string.new)) },
+                    label = { Text(stringResource(R.string.new_item)) },
                     leadingIcon = { Icon(Icons.Default.Add, null, Modifier.size(18.dp)) },
                 )
                 AssistChip(

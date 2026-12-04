@@ -230,7 +230,7 @@ fun BatchImportScreen(
                             batch.clear()
                             linksText = ""
                             pdfs.clear()
-                        }) { Text(stringResource(R.string.new)) }
+                        }) { Text(stringResource(R.string.new_item)) }
                     }
                 }
                 HorizontalDivider()

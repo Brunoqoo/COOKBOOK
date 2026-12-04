@@ -136,7 +136,7 @@
     <string name="move_up">Nach oben</string>
     <string name="n_links">%1$d Links erkannt</string>
     <string name="need_text_photo">Mindestens ein Foto muss zum Auslesen markiert sein</string>
-    <string name="new">Neu</string>
+    <string name="new_item">Neu</string>
     <string name="new_category">Neue Kategorie</string>
     <string name="new_recipe">Neues Rezept</string>
     <string name="no_image">Kein Bild</string>

@@ -136,7 +136,7 @@
     <string name="move_up">Move up</string>
     <string name="n_links">%1$d links found</string>
     <string name="need_text_photo">At least one photo must be marked for text recognition</string>
-    <string name="new">New</string>
+    <string name="new_item">New</string>
     <string name="new_category">New category</string>
     <string name="new_recipe">New recipe</string>
     <string name="no_image">No image</string>

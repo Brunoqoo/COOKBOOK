@@ -24,6 +24,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val PLAN = "plan"
     const val SHOPPING = "shopping"
+    const val SOURCES = "sources"
     const val BROWSER = "browser?url={url}"
     fun browser(url: String = "https://www.chefkoch.de/") = "browser?url=${Uri.encode(url)}"
     const val BATCH = "batch?pickPdf={pickPdf}"
@@ -195,7 +196,11 @@ fun AppNavigation(container: AppContainer) {
                 onImportPdfs = { nav.navigate(Routes.batch(pickPdf = true)) },
                 onImportBrowser = { nav.navigate(Routes.browser()) },
                 onManageCategories = { nav.navigate(Routes.CATEGORIES) },
+                onManageSources = { nav.navigate(Routes.SOURCES) },
             )
+        }
+        composable(Routes.SOURCES) {
+            SourcesScreen(container = container, onBack = { nav.popBackStack() })
         }
     }
 }

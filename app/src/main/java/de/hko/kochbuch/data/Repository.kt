@@ -281,6 +281,28 @@ class RecipeRepository(
 
     suspend fun findBySourceUrl(url: String) = recipes.findIdBySourceUrl(url)
 
+    /**
+     * Benennt selbst eingetragene Quellen um bzw. legt sie zusammen.
+     * Seitenangaben bleiben erhalten: "Omas Backbuch, S. 12" -> "Omas Backbuch (2. Auflage), S. 12".
+     * Gibt die Anzahl geänderter Rezepte zurück.
+     */
+    suspend fun renameSources(oldNames: Collection<String>, newName: String): Int {
+        val target = newName.trim()
+        if (target.isEmpty()) return 0
+        val now = System.currentTimeMillis()
+        var changed = 0
+        for (rc in recipes.getAll()) {
+            val source = rc.recipe.sourceUrl ?: continue
+            if (de.hko.kochbuch.util.Links.isWebUrl(source)) continue
+            val name = de.hko.kochbuch.util.Links.sourceName(source)
+            if (name !in oldNames || name == target) continue
+            val suffix = if (source.startsWith(name)) source.substring(name.length) else ""
+            recipes.updateSource(rc.recipe.id, target + suffix, now)
+            changed++
+        }
+        return changed
+    }
+
     /** Kategorie-Vorschlag für einen neuen Entwurf (Quelle + Stichworte im Titel). */
     suspend fun guessCategoryIds(draft: RecipeDraft): Set<Long> {
         val existing = categories.getAll()

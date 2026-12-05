@@ -1,5 +1,6 @@
 package de.hko.kochbuch.ui
 
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import de.hko.kochbuch.util.AppLanguage
 import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.clickable
@@ -184,6 +185,7 @@ fun SettingsScreen(
     onImportPdfs: () -> Unit,
     onImportBrowser: () -> Unit,
     onManageCategories: () -> Unit,
+    onManageSources: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -246,6 +248,10 @@ fun SettingsScreen(
             OutlinedButton(onClick = onManageCategories, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Category, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.manage_categories))
+            }
+            OutlinedButton(onClick = onManageSources, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.AutoMirrored.Filled.MenuBook, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.sources_title))
             }
 
             HorizontalDivider()

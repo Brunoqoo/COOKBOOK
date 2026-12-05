@@ -186,7 +186,7 @@ fun SourcesScreen(container: AppContainer, onBack: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
-                            stringResource(R.string.sources_count, count),
+                            if (count == 1) stringResource(R.string.sources_count_one) else stringResource(R.string.sources_count, count),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

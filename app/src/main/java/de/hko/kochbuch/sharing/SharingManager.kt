@@ -10,8 +10,11 @@ import androidx.datastore.preferences.preferencesDataStore
 import de.hko.kochbuch.data.ImageStore
 import de.hko.kochbuch.data.KochbuchDatabase
 import de.hko.kochbuch.data.RecipeRepository
+import de.hko.kochbuch.data.RecipeDraft
+import de.hko.kochbuch.data.SharedOrigin
 import de.hko.kochbuch.data.SharedState
 import de.hko.kochbuch.importer.BackupManager
+import de.hko.kochbuch.importer.SchemaRecipe
 import de.hko.kochbuch.util.Links
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +30,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
@@ -61,6 +67,12 @@ class SharingManager(
     private val scope: CoroutineScope,
 ) {
     private val states = db.sharedStateDao()
+    private val originDao = db.sharedOriginDao()
+
+    /** remoteId -> Herkunft (welche fremden Rezepte schon übernommen sind) */
+    val origins: Flow<Map<String, SharedOrigin>> = originDao.observeAll().map { list -> list.associateBy { it.remoteId } }
+
+    fun originOf(recipeId: String): Flow<SharedOrigin?> = originDao.observe(recipeId)
     private val mutex = Mutex()
     private var token: String? = null
     private var tokenTime = 0L
@@ -180,6 +192,57 @@ class SharingManager(
         val t = ensureToken(acc)
         val counts = client.sharedCounts(acc.server, t)
         return client.members(acc.server, t).map { it to (counts[it.id] ?: 0) }
+    }
+
+    // ---- Rezepte anderer ansehen und übernehmen ----
+
+    suspend fun listShared(ownerId: String): List<PocketBaseClient.SharedSummary> {
+        val acc = currentAccount() ?: return emptyList()
+        return client.listShared(acc.server, ensureToken(acc), ownerId)
+    }
+
+    suspend fun getShared(remoteId: String): Pair<PocketBaseClient.SharedSummary, RecipeDraft> {
+        val acc = currentAccount() ?: throw IllegalStateException("not joined")
+        val (summary, data) = client.getShared(acc.server, ensureToken(acc), remoteId)
+        return summary to draftFrom(summary, data)
+    }
+
+    /**
+     * Übernimmt ein fremdes Rezept als eigene Kopie – oder aktualisiert eine schon
+     * übernommene Kopie auf die neue Version. Gibt die lokale Rezept-ID zurück.
+     */
+    suspend fun importShared(remoteId: String, ownerName: String): String {
+        val (summary, fresh) = getShared(remoteId)
+        val existing = originDao.findByRemote(remoteId)?.let { repository.getRecipe(it.recipeId) }
+        val draft = fresh.copy(
+            id = existing?.recipe?.id,
+            imageFile = existing?.recipe?.imageFile,
+            favorite = existing?.recipe?.favorite ?: false,
+            createdAt = existing?.recipe?.createdAt,
+        )
+        val categoryIds = existing?.categories?.map { it.id }?.toSet() ?: repository.guessCategoryIds(draft)
+        val id = repository.saveDraft(draft, categoryIds)
+        originDao.upsert(SharedOrigin(id, remoteId, summary.ownerId, ownerName, summary.updated))
+        return id
+    }
+
+    private fun draftFrom(summary: PocketBaseClient.SharedSummary, data: JsonObject): RecipeDraft {
+        val base = SchemaRecipe.toDraft(data, null)
+        val extra = data["x_kochbuch"]?.let { runCatching { it.jsonObject }.getOrNull() }
+        fun raw(key: String) = SchemaRecipe.text(data[key]).orEmpty()
+        return base.copy(
+            title = base.title.ifBlank { summary.title },
+            servings = extra?.get("servings")?.jsonPrimitive?.intOrNull ?: base.servings,
+            servingsLabel = extra?.get("servingsLabel")?.jsonPrimitive?.contentOrNull ?: base.servingsLabel,
+            prepTime = raw("prepTime"),
+            cookTime = raw("cookTime"),
+            totalTime = raw("totalTime"),
+            ingredients = SchemaRecipe.strings(data["recipeIngredient"]),
+            notes = extra?.get("notes")?.jsonPrimitive?.contentOrNull.orEmpty(),
+            sourceUrl = SchemaRecipe.text(data["url"]),
+            imageUrl = summary.imageUrl,
+            categoryNames = summary.categories,
+        )
     }
 
     // ---- Rezepte teilen ----

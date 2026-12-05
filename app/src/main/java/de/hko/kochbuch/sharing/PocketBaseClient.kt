@@ -35,6 +35,18 @@ class PocketBaseClient(private val http: OkHttpClient) {
     private val json = Json { ignoreUnknownKeys = true }
 
     data class Member(val id: String, val name: String, val avatarUrl: String?)
+
+    /** Geteiltes Rezept (Übersicht). */
+    data class SharedSummary(
+        val id: String,
+        val ownerId: String,
+        val title: String,
+        val thumbUrl: String?,
+        val imageUrl: String?,
+        val categories: List<String>,
+        val sourceName: String,
+        val updated: String,
+    )
     data class Auth(val token: String, val record: JsonObject)
 
     companion object {
@@ -154,6 +166,37 @@ class PocketBaseClient(private val http: OkHttpClient) {
         }
         val res = call(Request.Builder().url(server + "/api/collections/shared_recipes/records").post(body).build(), token)
         return res["id"]!!.jsonPrimitive.content
+    }
+
+    suspend fun listShared(server: String, token: String, ownerId: String): List<SharedSummary> =
+        listAll(
+            server, token, "shared_recipes",
+            fields = "id,owner,title,image,categories,sourceName,updated",
+            filter = "owner = \"${ownerId.replace("\"", "")}\"",
+            sort = "title",
+        ).map { summary(server, it) }
+
+    /** Ein geteiltes Rezept komplett (Übersicht + Rezeptdaten). */
+    suspend fun getShared(server: String, token: String, id: String): Pair<SharedSummary, JsonObject> {
+        val o = call(Request.Builder().url(server + "/api/collections/shared_recipes/records/$id").get().build(), token)
+        val data = o["data"]?.let { runCatching { it.jsonObject }.getOrNull() } ?: JsonObject(emptyMap())
+        return summary(server, o) to data
+    }
+
+    private fun summary(server: String, o: JsonObject): SharedSummary {
+        val id = o["id"]!!.jsonPrimitive.content
+        val image = o["image"]?.jsonPrimitive?.contentOrNull?.ifBlank { null }
+        val base = image?.let { "$server/api/files/shared_recipes/$id/$it" }
+        return SharedSummary(
+            id = id,
+            ownerId = o["owner"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            thumbUrl = base?.let { "$it?thumb=400x300" },
+            imageUrl = base,
+            categories = runCatching { o["categories"]!!.jsonArray.map { it.jsonPrimitive.content } }.getOrDefault(emptyList()),
+            sourceName = o["sourceName"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            updated = o["updated"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+        )
     }
 
     suspend fun deleteShared(server: String, token: String, remoteId: String) {

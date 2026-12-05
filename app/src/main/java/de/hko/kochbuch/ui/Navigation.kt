@@ -27,6 +27,10 @@ object Routes {
     const val SOURCES = "sources"
     const val SHARING = "sharing"
     const val MEMBERS = "members"
+    const val MEMBER = "member/{id}?name={name}"
+    const val SHARED = "shared/{id}?owner={owner}"
+    fun member(id: String, name: String) = "member/$id?name=${Uri.encode(name)}"
+    fun shared(id: String, owner: String) = "shared/$id?owner=${Uri.encode(owner)}"
     const val BROWSER = "browser?url={url}"
     fun browser(url: String = "https://www.chefkoch.de/") = "browser?url=${Uri.encode(url)}"
     const val BATCH = "batch?pickPdf={pickPdf}"
@@ -207,7 +211,42 @@ fun AppNavigation(container: AppContainer) {
             SharingScreen(container = container, onBack = { nav.popBackStack() }, onMembers = { nav.navigate(Routes.MEMBERS) })
         }
         composable(Routes.MEMBERS) {
-            MembersScreen(container = container, onBack = { nav.popBackStack() })
+            MembersScreen(
+                container = container,
+                onBack = { nav.popBackStack() },
+                onOpenMember = { id, name -> nav.navigate(Routes.member(id, name)) },
+            )
+        }
+        composable(
+            Routes.MEMBER,
+            arguments = listOf(
+                navArgument("id") { type = NavType.StringType },
+                navArgument("name") { type = NavType.StringType; defaultValue = "" },
+            ),
+        ) { entry ->
+            val name = entry.arguments?.getString("name").orEmpty()
+            MemberRecipesScreen(
+                container = container,
+                memberId = entry.arguments?.getString("id").orEmpty(),
+                memberName = name,
+                onBack = { nav.popBackStack() },
+                onOpen = { remoteId -> nav.navigate(Routes.shared(remoteId, name)) },
+            )
+        }
+        composable(
+            Routes.SHARED,
+            arguments = listOf(
+                navArgument("id") { type = NavType.StringType },
+                navArgument("owner") { type = NavType.StringType; defaultValue = "" },
+            ),
+        ) { entry ->
+            SharedRecipeScreen(
+                container = container,
+                remoteId = entry.arguments?.getString("id").orEmpty(),
+                ownerName = entry.arguments?.getString("owner").orEmpty(),
+                onBack = { nav.popBackStack() },
+                onOpenLocal = { nav.navigate(Routes.detail(it)) },
+            )
         }
         composable(Routes.SOURCES) {
             SourcesScreen(container = container, onBack = { nav.popBackStack() })

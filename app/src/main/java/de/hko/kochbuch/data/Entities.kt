@@ -136,3 +136,25 @@ data class SharedState(
     /** Letzte Fehlermeldung beim Hochladen */
     val error: String? = null,
 )
+
+/** Herkunft eines übernommenen Rezepts (von wem, welche Version). */
+@Entity(
+    tableName = "shared_origin",
+    foreignKeys = [
+        ForeignKey(
+            entity = RecipeEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["recipeId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("remoteId")],
+)
+data class SharedOrigin(
+    @PrimaryKey val recipeId: String,
+    val remoteId: String,
+    val ownerId: String,
+    val ownerName: String,
+    /** Zeitstempel "updated" des Server-Eintrags zum Zeitpunkt der Übernahme */
+    val remoteUpdated: String,
+)

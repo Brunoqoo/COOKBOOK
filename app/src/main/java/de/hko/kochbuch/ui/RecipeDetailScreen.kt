@@ -103,6 +103,8 @@ fun RecipeDetailScreen(
     val sharingAccount by container.sharing.account.collectAsState(initial = null)
     val sharedStatesFlow = remember { container.sharing.sharedStates }
     val sharedStates by sharedStatesFlow.collectAsState(initial = emptyMap())
+    val originFlow = remember(recipeId) { container.sharing.originOf(recipeId) }
+    val origin by originFlow.collectAsState(initial = null)
 
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -184,6 +186,14 @@ fun RecipeDetailScreen(
                         Spacer(Modifier.height(6.dp))
                         Text(r.description, style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    origin?.let {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            stringResource(R.string.share_origin, it.ownerName),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                     if (data.categories.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))

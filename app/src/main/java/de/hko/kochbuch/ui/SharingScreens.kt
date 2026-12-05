@@ -254,7 +254,7 @@ fun SharingScreen(container: AppContainer, onBack: () -> Unit, onMembers: () -> 
                 val shared = states.size
                 val pending = states.values.count { it.pending }
                 val failed = states.values.firstOrNull { it.error != null }?.error
-                Text(stringResource(R.string.share_status_count, shared), style = MaterialTheme.typography.titleSmall)
+                Text(if (shared == 1) stringResource(R.string.share_status_count_one) else stringResource(R.string.share_status_count, shared), style = MaterialTheme.typography.titleSmall)
                 if (pending > 0) {
                     Text(
                         stringResource(R.string.share_status_pending, pending),
@@ -325,7 +325,7 @@ fun SharingScreen(container: AppContainer, onBack: () -> Unit, onMembers: () -> 
 /** Mitglieder der Gruppe mit Anzahl geteilter Rezepte. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MembersScreen(container: AppContainer, onBack: () -> Unit) {
+fun MembersScreen(container: AppContainer, onBack: () -> Unit, onOpenMember: (id: String, name: String) -> Unit) {
     val scope = rememberCoroutineScope()
     val account by container.sharing.account.collectAsState(initial = null)
     var members by remember { mutableStateOf<List<Pair<PocketBaseClient.Member, Int>>?>(null) }
@@ -381,13 +381,18 @@ fun MembersScreen(container: AppContainer, onBack: () -> Unit) {
             items(members.orEmpty(), key = { it.first.id }) { (member, count) ->
                 val isMe = member.id == account?.userId
                 ListItem(
+                    modifier = Modifier.clickable { onOpenMember(member.id, member.name) },
                     leadingContent = { Avatar(member.avatarUrl, member.name) },
                     headlineContent = {
                         Text(if (isMe) stringResource(R.string.share_me, member.name) else member.name)
                     },
                     supportingContent = {
                         Text(
-                            if (count == 0) stringResource(R.string.share_none) else stringResource(R.string.share_count, count),
+                            when (count) {
+                                0 -> stringResource(R.string.share_none)
+                                1 -> stringResource(R.string.share_count_one)
+                                else -> stringResource(R.string.share_count, count)
+                            },
                         )
                     },
                 )

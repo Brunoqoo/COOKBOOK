@@ -139,6 +139,38 @@ interface SharedStateDao {
     suspend fun clear()
 }
 
+@Dao
+interface SharedOriginDao {
+    @Query("SELECT * FROM shared_origin")
+    fun observeAll(): Flow<List<SharedOrigin>>
+
+    @Query("SELECT * FROM shared_origin WHERE recipeId = :recipeId")
+    fun observe(recipeId: String): Flow<SharedOrigin?>
+
+    @Query("SELECT * FROM shared_origin WHERE remoteId = :remoteId LIMIT 1")
+    suspend fun findByRemote(remoteId: String): SharedOrigin?
+
+    @Upsert
+    suspend fun upsert(origin: SharedOrigin)
+}
+
+/** Version 3 -> 4: Herkunft übernommener Rezepte */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `shared_origin` (" +
+                "`recipeId` TEXT NOT NULL, " +
+                "`remoteId` TEXT NOT NULL, " +
+                "`ownerId` TEXT NOT NULL, " +
+                "`ownerName` TEXT NOT NULL, " +
+                "`remoteUpdated` TEXT NOT NULL, " +
+                "PRIMARY KEY(`recipeId`), " +
+                "FOREIGN KEY(`recipeId`) REFERENCES `recipes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_shared_origin_remoteId` ON `shared_origin` (`remoteId`)")
+    }
+}
+
 /** Version 2 -> 3: Teilen */
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -172,8 +204,9 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 @Database(
     entities = [
         RecipeEntity::class, CategoryEntity::class, RecipeCategoryCrossRef::class, PlanEntry::class, SharedState::class,
+        SharedOrigin::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -182,13 +215,14 @@ abstract class KochbuchDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun planDao(): PlanDao
     abstract fun sharedStateDao(): SharedStateDao
+    abstract fun sharedOriginDao(): SharedOriginDao
 
     companion object {
         val DEFAULT_CATEGORIES = listOf("Salat", "Hauptgericht", "Süßes", "Soßen")
 
         fun create(context: Context): KochbuchDatabase =
             Room.databaseBuilder(context, KochbuchDatabase::class.java, "kochbuch.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         DEFAULT_CATEGORIES.forEachIndexed { index, name ->

@@ -147,6 +147,12 @@ interface SharedOriginDao {
     @Query("SELECT * FROM shared_origin WHERE recipeId = :recipeId")
     fun observe(recipeId: String): Flow<SharedOrigin?>
 
+    @Query("SELECT * FROM shared_origin")
+    suspend fun getAll(): List<SharedOrigin>
+
+    @Query("SELECT * FROM shared_origin WHERE recipeId = :recipeId")
+    suspend fun get(recipeId: String): SharedOrigin?
+
     @Query("SELECT * FROM shared_origin WHERE remoteId = :remoteId LIMIT 1")
     suspend fun findByRemote(remoteId: String): SharedOrigin?
 

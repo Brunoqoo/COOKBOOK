@@ -29,6 +29,7 @@ object Routes {
     const val MEMBERS = "members"
     const val MEMBER = "member/{id}?name={name}"
     const val SHARED = "shared/{id}?owner={owner}"
+    const val UPDATE = "update/{id}"
     fun member(id: String, name: String) = "member/$id?name=${Uri.encode(name)}"
     fun shared(id: String, owner: String) = "shared/$id?owner=${Uri.encode(owner)}"
     const val BROWSER = "browser?url={url}"
@@ -135,6 +136,7 @@ fun AppNavigation(container: AppContainer) {
                 recipeId = id,
                 onBack = { nav.popBackStack() },
                 onEdit = { nav.navigate(Routes.edit(id)) },
+                onShowUpdate = { nav.navigate("update/$id") },
                 onCook = { servings -> nav.navigate(Routes.cook(id, servings)) },
             )
         }
@@ -246,6 +248,13 @@ fun AppNavigation(container: AppContainer) {
                 ownerName = entry.arguments?.getString("owner").orEmpty(),
                 onBack = { nav.popBackStack() },
                 onOpenLocal = { nav.navigate(Routes.detail(it)) },
+            )
+        }
+        composable(Routes.UPDATE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+            RecipeUpdateScreen(
+                container = container,
+                recipeId = entry.arguments?.getString("id").orEmpty(),
+                onBack = { nav.popBackStack() },
             )
         }
         composable(Routes.SOURCES) {

@@ -73,6 +73,11 @@ class SharingManager(
     val origins: Flow<Map<String, SharedOrigin>> = originDao.observeAll().map { list -> list.associateBy { it.remoteId } }
 
     fun originOf(recipeId: String): Flow<SharedOrigin?> = originDao.observe(recipeId)
+
+    /** Übernommene Rezepte mit neuer Version: lokale Rezept-ID -> neuer Versionsstand */
+    private val _updates = MutableStateFlow<Map<String, String>>(emptyMap())
+    val updates: StateFlow<Map<String, String>> = _updates
+    private var lastUpdateCheck = 0L
     private val mutex = Mutex()
     private var token: String? = null
     private var tokenTime = 0L
@@ -223,8 +228,46 @@ class SharingManager(
         val categoryIds = existing?.categories?.map { it.id }?.toSet() ?: repository.guessCategoryIds(draft)
         val id = repository.saveDraft(draft, categoryIds)
         originDao.upsert(SharedOrigin(id, remoteId, summary.ownerId, ownerName, summary.updated))
+        _updates.value = _updates.value - id
         return id
     }
+
+    /** Prüft für alle übernommenen Rezepte, ob es beim Ersteller eine neue Version gibt. */
+    suspend fun checkUpdates() {
+        val acc = currentAccount() ?: return
+        val all = originDao.getAll()
+        if (all.isEmpty()) {
+            _updates.value = emptyMap()
+            return
+        }
+        val t = ensureToken(acc)
+        val remoteVersions = HashMap<String, String>()
+        for (owner in all.map { it.ownerId }.distinct()) {
+            client.listShared(acc.server, t, owner).forEach { remoteVersions[it.id] = it.updated }
+        }
+        _updates.value = all.mapNotNull { o ->
+            val v = remoteVersions[o.remoteId]
+            if (v != null && v != o.remoteUpdated) o.recipeId to v else null
+        }.toMap()
+        lastUpdateCheck = System.currentTimeMillis()
+    }
+
+    /** Im Hintergrund prüfen – höchstens alle 2 Minuten (außer [force]). */
+    fun checkUpdatesInBackground(force: Boolean = false) {
+        if (!force && System.currentTimeMillis() - lastUpdateCheck < 120_000L) return
+        lastUpdateCheck = System.currentTimeMillis()
+        scope.launch { runCatching { checkUpdates() } }
+    }
+
+    /** Neue Version nicht übernehmen – Hinweis erst bei der nächsten Änderung wieder. */
+    suspend fun ignoreUpdate(recipeId: String) {
+        val newVersion = _updates.value[recipeId] ?: return
+        val o = originDao.get(recipeId) ?: return
+        originDao.upsert(o.copy(remoteUpdated = newVersion))
+        _updates.value = _updates.value - recipeId
+    }
+
+    suspend fun originFor(recipeId: String): SharedOrigin? = originDao.get(recipeId)
 
     private fun draftFrom(summary: PocketBaseClient.SharedSummary, data: JsonObject): RecipeDraft {
         val base = SchemaRecipe.toDraft(data, null)

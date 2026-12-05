@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material3.Switch
 import androidx.compose.material.icons.filled.Groups
 import de.hko.kochbuch.R
@@ -92,6 +94,7 @@ fun RecipeDetailScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onCook: (Int) -> Unit,
+    onShowUpdate: () -> Unit,
 ) {
     val flow = remember(recipeId) { container.repository.observeRecipe(recipeId) }
     val loaded by flow.collectAsState(initial = null)
@@ -105,6 +108,8 @@ fun RecipeDetailScreen(
     val sharedStates by sharedStatesFlow.collectAsState(initial = emptyMap())
     val originFlow = remember(recipeId) { container.sharing.originOf(recipeId) }
     val origin by originFlow.collectAsState(initial = null)
+    val updates by container.sharing.updates.collectAsState()
+    LaunchedEffect(recipeId) { container.sharing.checkUpdatesInBackground() }
 
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -194,6 +199,26 @@ fun RecipeDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
+                        if (r.id in updates) {
+                            Spacer(Modifier.height(8.dp))
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.NewReleases, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        stringResource(R.string.update_banner, it.ownerName),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(onClick = onShowUpdate) { Text(stringResource(R.string.update_show)) }
+                                }
+                            }
+                        }
                     }
                     if (data.categories.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))

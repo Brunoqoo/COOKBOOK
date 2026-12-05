@@ -76,5 +76,6 @@ class KochbuchApp : Application() {
         container = AppContainer(this)
         // Offene Uploads geteilter Rezepte nachholen
         container.sharing.syncInBackground()
+        container.sharing.checkUpdatesInBackground(force = true)
     }
 }

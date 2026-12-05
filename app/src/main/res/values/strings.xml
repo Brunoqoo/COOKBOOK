@@ -282,6 +282,15 @@
     <string name="unit">Einheit</string>
     <string name="unknown_error">unbekannter Fehler</string>
     <string name="untitled">Ohne Titel</string>
+    <string name="update_banner">Neue Version von %1$s verfügbar</string>
+    <string name="update_details">Angaben</string>
+    <string name="update_ignore">Diese Version ignorieren</string>
+    <string name="update_intro">So unterscheidet sich die neue Version von %1$s von deiner Kopie:</string>
+    <string name="update_legend_new">neu</string>
+    <string name="update_legend_removed">fällt weg</string>
+    <string name="update_nothing">Inhaltlich gibt es keine Unterschiede (evtl. nur das Bild oder die Kategorien).</string>
+    <string name="update_show">Änderungen ansehen</string>
+    <string name="update_title">Neue Version</string>
     <string name="weekly_plan">Wochenplan</string>
     <string name="with_ai">Mit KI (genauer)</string>
     <string name="with_ai_needs_key">Mit KI – erst API-Schlüssel eintragen</string>

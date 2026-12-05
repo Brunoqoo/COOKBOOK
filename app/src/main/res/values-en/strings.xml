@@ -282,6 +282,15 @@
     <string name="unit">Unit</string>
     <string name="unknown_error">unknown error</string>
     <string name="untitled">Untitled</string>
+    <string name="update_banner">New version from %1$s available</string>
+    <string name="update_details">Details</string>
+    <string name="update_ignore">Ignore this version</string>
+    <string name="update_intro">This is how the new version from %1$s differs from your copy:</string>
+    <string name="update_legend_new">new</string>
+    <string name="update_legend_removed">removed</string>
+    <string name="update_nothing">There are no differences in the content (maybe only the image or categories).</string>
+    <string name="update_show">View changes</string>
+    <string name="update_title">New version</string>
     <string name="weekly_plan">Meal plan</string>
     <string name="with_ai">With AI (more accurate)</string>
     <string name="with_ai_needs_key">With AI – enter an API key first</string>

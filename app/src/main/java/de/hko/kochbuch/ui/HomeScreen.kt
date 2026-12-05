@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.Surface
 import androidx.compose.material.icons.filled.Groups
 import de.hko.kochbuch.R
 import androidx.compose.ui.res.stringResource
@@ -105,6 +107,8 @@ fun HomeScreen(
     val sharingAccount by container.sharing.account.collectAsState(initial = null)
     val sharedStatesFlow = remember { container.sharing.sharedStates }
     val sharedStates by sharedStatesFlow.collectAsState(initial = emptyMap())
+    val updates by container.sharing.updates.collectAsState()
+    LaunchedEffect(Unit) { container.sharing.checkUpdatesInBackground() }
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     // null = alle Quellen, "" = ohne Link, sonst Webseite (z. B. "chefkoch.de")
@@ -287,6 +291,7 @@ fun HomeScreen(
                             container, r,
                             planned = isPlanned,
                             shared = r.recipe.id in sharedStates,
+                            hasUpdate = r.recipe.id in updates,
                             onTogglePlan = {
                                 scope.launch {
                                     if (isPlanned) container.repository.removeRecipeFromPlan(r.recipe.id)
@@ -308,6 +313,7 @@ private fun RecipeCard(
     item: RecipeWithCategories,
     planned: Boolean,
     shared: Boolean,
+    hasUpdate: Boolean,
     onTogglePlan: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -330,6 +336,20 @@ private fun RecipeCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier.size(40.dp),
                 )
+            }
+            if (hasUpdate) {
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.share_new_version),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
             }
             if (shared) {
                 Icon(

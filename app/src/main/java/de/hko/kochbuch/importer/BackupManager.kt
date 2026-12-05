@@ -5,6 +5,7 @@ import de.hko.kochbuch.R
 import android.content.Context
 import android.net.Uri
 import de.hko.kochbuch.data.RecipeEntity
+import de.hko.kochbuch.data.RecipeWithCategories
 import de.hko.kochbuch.data.RecipeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,42 +65,7 @@ class BackupManager(
                 }
             }
             putJsonArray("recipes") {
-                recipes.forEach { rc ->
-                    val r = rc.recipe
-                    addJsonObject {
-                        put("@context", "https://schema.org")
-                        put("@type", "Recipe")
-                        put("identifier", r.id)
-                        put("name", r.title)
-                        put("description", r.description)
-                        put("recipeYield", "${r.servings} ${r.servingsLabel}")
-                        put("prepTime", r.prepTime)
-                        put("cookTime", r.cookTime)
-                        put("totalTime", r.totalTime)
-                        putJsonArray("recipeIngredient") { r.ingredients.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
-                        putJsonArray("recipeInstructions") {
-                            r.steps.forEach { step ->
-                                addJsonObject {
-                                    put("@type", "HowToStep")
-                                    put("text", step)
-                                }
-                            }
-                        }
-                        putJsonArray("recipeCategory") { rc.categories.forEach { add(kotlinx.serialization.json.JsonPrimitive(it.name)) } }
-                        r.sourceUrl?.let { put("url", it) }
-                        r.imageFile?.let { put("image", "images/$it") }
-                        put("dateCreated", iso.format(Date(r.createdAt)))
-                        put("dateModified", iso.format(Date(r.updatedAt)))
-                        putJsonObject("x_kochbuch") {
-                            put("servings", r.servings)
-                            put("servingsLabel", r.servingsLabel)
-                            put("notes", r.notes)
-                            put("favorite", r.favorite)
-                            put("createdAt", r.createdAt)
-                            put("updatedAt", r.updatedAt)
-                        }
-                    }
-                }
+                recipes.forEach { rc -> add(recipeJson(rc)) }
             }
         }
 
@@ -211,5 +177,44 @@ class BackupManager(
 
     companion object {
         const val FORMAT = "kochbuch-backup"
+
+        /** Ein Rezept im schema.org-Format (für ZIP-Export und Teilen). */
+        fun recipeJson(rc: RecipeWithCategories): JsonObject {
+            val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.ROOT)
+            val r = rc.recipe
+            return buildJsonObject {
+                put("@context", "https://schema.org")
+                put("@type", "Recipe")
+                put("identifier", r.id)
+                put("name", r.title)
+                put("description", r.description)
+                put("recipeYield", "${r.servings} ${r.servingsLabel}")
+                put("prepTime", r.prepTime)
+                put("cookTime", r.cookTime)
+                put("totalTime", r.totalTime)
+                putJsonArray("recipeIngredient") { r.ingredients.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
+                putJsonArray("recipeInstructions") {
+                    r.steps.forEach { step ->
+                        addJsonObject {
+                            put("@type", "HowToStep")
+                            put("text", step)
+                        }
+                    }
+                }
+                putJsonArray("recipeCategory") { rc.categories.forEach { add(kotlinx.serialization.json.JsonPrimitive(it.name)) } }
+                r.sourceUrl?.let { put("url", it) }
+                r.imageFile?.let { put("image", "images/$it") }
+                put("dateCreated", iso.format(Date(r.createdAt)))
+                put("dateModified", iso.format(Date(r.updatedAt)))
+                putJsonObject("x_kochbuch") {
+                    put("servings", r.servings)
+                    put("servingsLabel", r.servingsLabel)
+                    put("notes", r.notes)
+                    put("favorite", r.favorite)
+                    put("createdAt", r.createdAt)
+                    put("updatedAt", r.updatedAt)
+                }
+            }
+        }
     }
 }

@@ -14,6 +14,8 @@ import de.hko.kochbuch.importer.OcrScanner
 import de.hko.kochbuch.importer.PdfImporter
 import de.hko.kochbuch.importer.WebImporter
 import de.hko.kochbuch.importer.WebViewFetcher
+import de.hko.kochbuch.sharing.PocketBaseClient
+import de.hko.kochbuch.sharing.SharingManager
 import de.hko.kochbuch.util.AppText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +50,7 @@ class AppContainer(app: Application) {
     /** Läuft unabhängig von Bildschirmen (z. B. Sammel-Import) */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val batch = BatchImporter(appScope, repository, webImporter, pdfImporter)
+    val sharing = SharingManager(app, db, repository, PocketBaseClient(http), appScope)
     val backup = BackupManager(app, repository)
 
     /** Entwurf, der an den Editor übergeben wird (nach Import/Scan). */
@@ -71,5 +74,7 @@ class KochbuchApp : Application() {
         super.onCreate()
         AppText.init(this)
         container = AppContainer(this)
+        // Offene Uploads geteilter Rezepte nachholen
+        container.sharing.syncInBackground()
     }
 }

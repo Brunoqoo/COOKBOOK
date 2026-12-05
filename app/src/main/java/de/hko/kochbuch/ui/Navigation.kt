@@ -25,6 +25,8 @@ object Routes {
     const val PLAN = "plan"
     const val SHOPPING = "shopping"
     const val SOURCES = "sources"
+    const val SHARING = "sharing"
+    const val MEMBERS = "members"
     const val BROWSER = "browser?url={url}"
     fun browser(url: String = "https://www.chefkoch.de/") = "browser?url=${Uri.encode(url)}"
     const val BATCH = "batch?pickPdf={pickPdf}"
@@ -79,6 +81,7 @@ fun AppNavigation(container: AppContainer) {
                 onPlan = { nav.navigate(Routes.PLAN) },
                 onBatch = { nav.navigate(Routes.batch()) },
                 onPdf = { nav.navigate(Routes.batch(pickPdf = true)) },
+                onMembers = { nav.navigate(Routes.MEMBERS) },
             )
         }
         composable(
@@ -197,7 +200,14 @@ fun AppNavigation(container: AppContainer) {
                 onImportBrowser = { nav.navigate(Routes.browser()) },
                 onManageCategories = { nav.navigate(Routes.CATEGORIES) },
                 onManageSources = { nav.navigate(Routes.SOURCES) },
+                onSharing = { nav.navigate(Routes.SHARING) },
             )
+        }
+        composable(Routes.SHARING) {
+            SharingScreen(container = container, onBack = { nav.popBackStack() }, onMembers = { nav.navigate(Routes.MEMBERS) })
+        }
+        composable(Routes.MEMBERS) {
+            MembersScreen(container = container, onBack = { nav.popBackStack() })
         }
         composable(Routes.SOURCES) {
             SourcesScreen(container = container, onBack = { nav.popBackStack() })

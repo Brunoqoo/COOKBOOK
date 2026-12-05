@@ -1,0 +1,296 @@
+package de.hko.kochbuch.sharing
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import de.hko.kochbuch.data.ImageStore
+import de.hko.kochbuch.data.KochbuchDatabase
+import de.hko.kochbuch.data.RecipeRepository
+import de.hko.kochbuch.data.SharedState
+import de.hko.kochbuch.importer.BackupManager
+import de.hko.kochbuch.util.Links
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import java.io.FileOutputStream
+import java.security.SecureRandom
+import java.util.UUID
+
+private val Context.sharingStore by preferencesDataStore(name = "sharing")
+
+/** Zugangsdaten zum Teilen-Server (bleiben nur auf diesem Handy). */
+data class SharingAccount(
+    val server: String,
+    val userId: String,
+    val email: String,
+    val password: String,
+    val name: String,
+    val groupId: String,
+    val groupName: String,
+    val avatarUrl: String?,
+)
+
+/**
+ * Rezepte mit der Gruppe teilen: Beitreten, Profil, Hochladen, Löschen, Mitglieder.
+ * Uploads laufen im Hintergrund und werden wiederholt, wenn der Server nicht erreichbar war.
+ */
+class SharingManager(
+    private val context: Context,
+    private val db: KochbuchDatabase,
+    private val repository: RecipeRepository,
+    private val client: PocketBaseClient,
+    private val scope: CoroutineScope,
+) {
+    private val states = db.sharedStateDao()
+    private val mutex = Mutex()
+    private var token: String? = null
+    private var tokenTime = 0L
+
+    private object Keys {
+        val server = stringPreferencesKey("server")
+        val userId = stringPreferencesKey("userId")
+        val email = stringPreferencesKey("email")
+        val password = stringPreferencesKey("password")
+        val name = stringPreferencesKey("name")
+        val groupId = stringPreferencesKey("groupId")
+        val groupName = stringPreferencesKey("groupName")
+        val avatarUrl = stringPreferencesKey("avatarUrl")
+    }
+
+    val account: Flow<SharingAccount?> = context.sharingStore.data.map { it.toAccount() }
+
+    /** recipeId -> Status */
+    val sharedStates: Flow<Map<String, SharedState>> =
+        states.observeAll().map { list -> list.filter { !it.deleting }.associateBy { it.recipeId } }
+
+    private val _syncing = MutableStateFlow(false)
+    val syncing: StateFlow<Boolean> = _syncing
+
+    private fun Preferences.toAccount(): SharingAccount? {
+        val server = this[Keys.server] ?: return null
+        val userId = this[Keys.userId] ?: return null
+        return SharingAccount(
+            server = server,
+            userId = userId,
+            email = this[Keys.email].orEmpty(),
+            password = this[Keys.password].orEmpty(),
+            name = this[Keys.name].orEmpty(),
+            groupId = this[Keys.groupId].orEmpty(),
+            groupName = this[Keys.groupName].orEmpty(),
+            avatarUrl = this[Keys.avatarUrl],
+        )
+    }
+
+    suspend fun currentAccount(): SharingAccount? = account.first()
+
+    init {
+        repository.onRecipeSaved = { id -> scope.launch { onRecipeSaved(id) } }
+        repository.onRecipeDeleted = { id -> scope.launch { onRecipeDeleted(id) } }
+    }
+
+    // ---- Beitreten / Profil ----
+
+    suspend fun join(serverInput: String, name: String, inviteCode: String, avatar: Uri?) {
+        val server = PocketBaseClient.normalizeServer(serverInput)
+        val email = "u" + UUID.randomUUID().toString().replace("-", "").take(20) + "@users.kochbuch.local"
+        val password = randomPassword()
+        client.register(server, email, password, name.trim(), inviteCode.trim())
+        val auth = client.login(server, email, password)
+        val record = auth.record
+        val userId = record["id"]!!.jsonPrimitive.content
+        val groupId = record["shareGroups"]?.jsonArray?.firstOrNull()?.jsonPrimitive?.contentOrNull.orEmpty()
+        token = auth.token
+        tokenTime = System.currentTimeMillis()
+        val groupName = client.groupName(server, auth.token, groupId).orEmpty()
+
+        context.sharingStore.edit {
+            it[Keys.server] = server
+            it[Keys.userId] = userId
+            it[Keys.email] = email
+            it[Keys.password] = password
+            it[Keys.name] = name.trim()
+            it[Keys.groupId] = groupId
+            it[Keys.groupName] = groupName
+        }
+        if (avatar != null) runCatching { updateProfile(null, avatar) }
+    }
+
+    suspend fun updateProfile(name: String?, avatar: Uri?) {
+        val acc = currentAccount() ?: return
+        val file = avatar?.let { prepareAvatar(it) }
+        val res = client.updateProfile(acc.server, ensureToken(acc), acc.userId, name?.trim(), file)
+        val avatarName = res["avatar"]?.jsonPrimitive?.contentOrNull?.ifBlank { null }
+        context.sharingStore.edit {
+            if (name != null) it[Keys.name] = name.trim()
+            if (avatarName != null) {
+                it[Keys.avatarUrl] = "${acc.server}/api/files/users/${acc.userId}/$avatarName?thumb=200x200"
+            }
+        }
+        file?.delete()
+    }
+
+    /** Neue Server-Adresse (z. B. nach Einrichtung des Cloudflare Tunnels) – gleiches Konto. */
+    suspend fun changeServer(serverInput: String) {
+        val acc = currentAccount() ?: return
+        val server = PocketBaseClient.normalizeServer(serverInput)
+        val auth = client.login(server, acc.email, acc.password) // prüft, ob es dort klappt
+        token = auth.token
+        tokenTime = System.currentTimeMillis()
+        context.sharingStore.edit { prefs ->
+            prefs[Keys.server] = server
+            prefs[Keys.avatarUrl]?.let { prefs[Keys.avatarUrl] = it.replace(acc.server, server) }
+        }
+    }
+
+    /** Gruppe verlassen: Konto und alle geteilten Rezepte auf dem Server löschen. */
+    suspend fun leave() {
+        val acc = currentAccount()
+        if (acc != null) {
+            runCatching { client.deleteUser(acc.server, ensureToken(acc), acc.userId) }.getOrElse { e ->
+                // 404 = schon weg – dann trotzdem lokal abmelden
+                if (e !is PocketBaseException || e.status != 404) throw e
+            }
+        }
+        context.sharingStore.edit { it.clear() }
+        states.clear()
+        token = null
+    }
+
+    suspend fun members(): List<Pair<PocketBaseClient.Member, Int>> {
+        val acc = currentAccount() ?: return emptyList()
+        val t = ensureToken(acc)
+        val counts = client.sharedCounts(acc.server, t)
+        return client.members(acc.server, t).map { it to (counts[it.id] ?: 0) }
+    }
+
+    // ---- Rezepte teilen ----
+
+    suspend fun setShared(recipeId: String, shared: Boolean) {
+        val existing = states.get(recipeId)
+        if (shared) {
+            states.upsert(SharedState(recipeId, remoteId = existing?.remoteId, pending = true, deleting = false))
+        } else if (existing != null) {
+            if (existing.remoteId == null) states.delete(recipeId)
+            else states.upsert(existing.copy(deleting = true, pending = false, error = null))
+        }
+        sync()
+    }
+
+    private suspend fun onRecipeSaved(recipeId: String) {
+        val s = states.get(recipeId) ?: return
+        if (s.deleting) return
+        states.upsert(s.copy(pending = true, error = null))
+        sync()
+    }
+
+    private suspend fun onRecipeDeleted(recipeId: String) {
+        val s = states.get(recipeId) ?: return
+        if (s.remoteId == null) states.delete(recipeId)
+        else states.upsert(s.copy(deleting = true, pending = false))
+        sync()
+    }
+
+    /** Alles Offene zum Server bringen. Sicher mehrfach aufrufbar. */
+    suspend fun sync() {
+        val acc = currentAccount() ?: return
+        mutex.withLock {
+            _syncing.value = true
+            try {
+                for (s in states.getAll()) {
+                    try {
+                        when {
+                            s.deleting -> {
+                                s.remoteId?.let { client.deleteShared(acc.server, ensureToken(acc), it) }
+                                states.delete(s.recipeId)
+                            }
+                            s.pending -> upload(acc, s)
+                        }
+                    } catch (e: Exception) {
+                        states.upsert(s.copy(error = e.message ?: e.javaClass.simpleName))
+                        // Server nicht erreichbar -> Rest später versuchen
+                        if (e !is PocketBaseException) break
+                    }
+                }
+            } finally {
+                _syncing.value = false
+            }
+        }
+    }
+
+    fun syncInBackground() {
+        scope.launch { runCatching { sync() } }
+    }
+
+    private suspend fun upload(acc: SharingAccount, s: SharedState) {
+        val rc = repository.getRecipe(s.recipeId)
+        if (rc == null) { // lokal gelöscht
+            states.upsert(s.copy(deleting = true, pending = false))
+            s.remoteId?.let { client.deleteShared(acc.server, ensureToken(acc), it) }
+            states.delete(s.recipeId)
+            return
+        }
+        val t = ensureToken(acc)
+        val remoteId = s.remoteId ?: client.findShared(acc.server, t, acc.userId, s.recipeId)
+        val categories = Json.encodeToString(ListSerializer(String.serializer()), rc.categories.map { it.name })
+        val fields = mapOf(
+            "owner" to acc.userId,
+            "shareGroup" to acc.groupId,
+            "localId" to rc.recipe.id,
+            "title" to rc.recipe.title,
+            "data" to BackupManager.recipeJson(rc).toString(),
+            "categories" to categories,
+            "sourceName" to Links.sourceName(rc.recipe.sourceUrl),
+        )
+        val image = rc.recipe.imageFile?.let { repository.images.file(it) }
+        val id = client.upsertShared(acc.server, t, remoteId, fields, image)
+        states.upsert(s.copy(remoteId = id, pending = false, error = null))
+    }
+
+    // ---- Hilfen ----
+
+    private suspend fun ensureToken(acc: SharingAccount): String {
+        val t = token
+        // Token regelmäßig erneuern (abgelaufene Tokens würden still als "nicht angemeldet" gelten)
+        if (t != null && System.currentTimeMillis() - tokenTime < 6 * 3600_000L) return t
+        val auth = client.login(acc.server, acc.email, acc.password)
+        token = auth.token
+        tokenTime = System.currentTimeMillis()
+        return auth.token
+    }
+
+    private fun randomPassword(): String {
+        val chars = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        val rnd = SecureRandom()
+        return (1..32).map { chars[rnd.nextInt(chars.length)] }.joinToString("")
+    }
+
+    /** Profilbild quadratisch zuschneiden und verkleinern. */
+    private suspend fun prepareAvatar(uri: Uri): File = withContext(Dispatchers.IO) {
+        val bmp = ImageStore.decodeScaled(context, uri, 800)
+        val side = minOf(bmp.width, bmp.height)
+        val square = Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side)
+        val scaled = Bitmap.createScaledBitmap(square, minOf(side, 400), minOf(side, 400), true)
+        val file = File(context.cacheDir, "avatar_${System.currentTimeMillis()}.jpg")
+        FileOutputStream(file).use { scaled.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        file
+    }
+}

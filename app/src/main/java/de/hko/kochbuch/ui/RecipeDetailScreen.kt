@@ -1,5 +1,7 @@
 package de.hko.kochbuch.ui
 
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.filled.Groups
 import de.hko.kochbuch.R
 import androidx.compose.ui.res.stringResource
 import android.content.Intent
@@ -98,6 +100,9 @@ fun RecipeDetailScreen(
     val plannedFlow = remember { container.repository.observePlannedIds() }
     val plannedIds by plannedFlow.collectAsState(initial = emptyList())
     val snackbar = remember { SnackbarHostState() }
+    val sharingAccount by container.sharing.account.collectAsState(initial = null)
+    val sharedStatesFlow = remember { container.sharing.sharedStates }
+    val sharedStates by sharedStatesFlow.collectAsState(initial = emptyMap())
 
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -205,6 +210,35 @@ fun RecipeDetailScreen(
                         }
                     }
                     Spacer(Modifier.height(16.dp))
+                    if (sharingAccount != null) {
+                        val state = sharedStates[r.id]
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.Groups, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.share_with_group), style = MaterialTheme.typography.bodyLarge)
+                                if (state != null) {
+                                    Text(
+                                        when {
+                                            state.error != null -> stringResource(R.string.share_state_error, state.error)
+                                            state.pending -> stringResource(R.string.share_state_pending)
+                                            else -> stringResource(R.string.share_state_shared)
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (state.error != null) MaterialTheme.colorScheme.error
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = state != null,
+                                onCheckedChange = { on -> scope.launch { container.sharing.setShared(r.id, on) } },
+                            )
+                        }
+                    }
                     val onPlan = r.id in plannedIds
                     Button(onClick = { onCook(current) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.RestaurantMenu, null, Modifier.size(18.dp))

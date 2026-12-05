@@ -118,6 +118,42 @@ interface PlanDao {
     suspend fun nextPosition(): Int
 }
 
+@Dao
+interface SharedStateDao {
+    @Query("SELECT * FROM shared_state")
+    fun observeAll(): Flow<List<SharedState>>
+
+    @Query("SELECT * FROM shared_state")
+    suspend fun getAll(): List<SharedState>
+
+    @Query("SELECT * FROM shared_state WHERE recipeId = :recipeId")
+    suspend fun get(recipeId: String): SharedState?
+
+    @Upsert
+    suspend fun upsert(state: SharedState)
+
+    @Query("DELETE FROM shared_state WHERE recipeId = :recipeId")
+    suspend fun delete(recipeId: String)
+
+    @Query("DELETE FROM shared_state")
+    suspend fun clear()
+}
+
+/** Version 2 -> 3: Teilen */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `shared_state` (" +
+                "`recipeId` TEXT NOT NULL, " +
+                "`remoteId` TEXT, " +
+                "`pending` INTEGER NOT NULL, " +
+                "`deleting` INTEGER NOT NULL, " +
+                "`error` TEXT, " +
+                "PRIMARY KEY(`recipeId`))",
+        )
+    }
+}
+
 /** Version 1 -> 2: Wochenplan */
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -134,8 +170,10 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 }
 
 @Database(
-    entities = [RecipeEntity::class, CategoryEntity::class, RecipeCategoryCrossRef::class, PlanEntry::class],
-    version = 2,
+    entities = [
+        RecipeEntity::class, CategoryEntity::class, RecipeCategoryCrossRef::class, PlanEntry::class, SharedState::class,
+    ],
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -143,13 +181,14 @@ abstract class KochbuchDatabase : RoomDatabase() {
     abstract fun recipeDao(): RecipeDao
     abstract fun categoryDao(): CategoryDao
     abstract fun planDao(): PlanDao
+    abstract fun sharedStateDao(): SharedStateDao
 
     companion object {
         val DEFAULT_CATEGORIES = listOf("Salat", "Hauptgericht", "Süßes", "Soßen")
 
         fun create(context: Context): KochbuchDatabase =
             Room.databaseBuilder(context, KochbuchDatabase::class.java, "kochbuch.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         DEFAULT_CATEGORIES.forEachIndexed { index, name ->

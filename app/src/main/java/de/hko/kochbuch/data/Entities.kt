@@ -119,3 +119,20 @@ data class PlanItem(
     @Relation(parentColumn = "recipeId", entityColumn = "id")
     val recipe: RecipeEntity?,
 )
+
+/**
+ * Teilen-Status eines eigenen Rezepts (bewusst ohne Fremdschlüssel:
+ * wird ein geteiltes Rezept gelöscht, muss es auf dem Server noch entfernt werden).
+ */
+@Entity(tableName = "shared_state")
+data class SharedState(
+    @PrimaryKey val recipeId: String,
+    /** ID des Datensatzes auf dem Server, sobald hochgeladen */
+    val remoteId: String? = null,
+    /** Muss (erneut) hochgeladen werden */
+    val pending: Boolean = true,
+    /** Soll auf dem Server gelöscht werden */
+    val deleting: Boolean = false,
+    /** Letzte Fehlermeldung beim Hochladen */
+    val error: String? = null,
+)

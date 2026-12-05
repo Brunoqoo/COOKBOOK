@@ -222,8 +222,13 @@ class RecipeRepository(
             updatedAt = now,
         )
         recipes.save(entity, categoryIds)
+        onRecipeSaved?.invoke(id)
         return id
     }
+
+    /** Wird nach dem Speichern/Löschen aufgerufen (z. B. zum Hochladen geteilter Rezepte). */
+    var onRecipeSaved: ((String) -> Unit)? = null
+    var onRecipeDeleted: ((String) -> Unit)? = null
 
     /** Für den Backup-Import: Rezept 1:1 übernehmen. */
     suspend fun putRecipe(entity: RecipeEntity, categoryIds: Set<Long>) = recipes.save(entity, categoryIds)
@@ -232,6 +237,7 @@ class RecipeRepository(
         val r = recipes.get(id)
         recipes.delete(id)
         images.delete(r?.recipe?.imageFile)
+        onRecipeDeleted?.invoke(id)
     }
 
     suspend fun addCategory(name: String): Long {

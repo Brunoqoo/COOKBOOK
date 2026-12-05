@@ -1,5 +1,6 @@
 package de.hko.kochbuch.ui
 
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import de.hko.kochbuch.util.AppLanguage
 import androidx.compose.material3.RadioButton
@@ -186,6 +187,7 @@ fun SettingsScreen(
     onImportBrowser: () -> Unit,
     onManageCategories: () -> Unit,
     onManageSources: () -> Unit,
+    onSharing: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -252,6 +254,10 @@ fun SettingsScreen(
             OutlinedButton(onClick = onManageSources, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.AutoMirrored.Filled.MenuBook, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.sources_title))
+            }
+            Button(onClick = onSharing, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.share_settings_button))
             }
 
             HorizontalDivider()

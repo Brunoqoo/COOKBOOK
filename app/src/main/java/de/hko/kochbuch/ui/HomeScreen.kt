@@ -1,5 +1,6 @@
 package de.hko.kochbuch.ui
 
+import androidx.compose.material.icons.filled.Groups
 import de.hko.kochbuch.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -91,6 +92,7 @@ fun HomeScreen(
     onPlan: () -> Unit,
     onBatch: () -> Unit,
     onPdf: () -> Unit,
+    onMembers: () -> Unit,
 ) {
     val recipesFlow = remember { container.repository.observeRecipes() }
     val categoriesFlow = remember { container.repository.observeCategories() }
@@ -100,6 +102,9 @@ fun HomeScreen(
     val planned by plannedFlow.collectAsState(initial = emptyList())
     val plannedIds = remember(planned) { planned.mapNotNull { it.entry.recipeId }.toSet() }
     val scope = rememberCoroutineScope()
+    val sharingAccount by container.sharing.account.collectAsState(initial = null)
+    val sharedStatesFlow = remember { container.sharing.sharedStates }
+    val sharedStates by sharedStatesFlow.collectAsState(initial = emptyMap())
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     // null = alle Quellen, "" = ohne Link, sonst Webseite (z. B. "chefkoch.de")
@@ -132,6 +137,9 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name_title), fontWeight = FontWeight.SemiBold) },
                 actions = {
+                    if (sharingAccount != null) {
+                        IconButton(onClick = onMembers) { Icon(Icons.Default.Groups, stringResource(R.string.members)) }
+                    }
                     IconButton(onClick = onPlan) {
                         BadgedBox(badge = {
                             if (planned.isNotEmpty()) Badge { Text("${planned.size}") }
@@ -278,6 +286,7 @@ fun HomeScreen(
                         RecipeCard(
                             container, r,
                             planned = isPlanned,
+                            shared = r.recipe.id in sharedStates,
                             onTogglePlan = {
                                 scope.launch {
                                     if (isPlanned) container.repository.removeRecipeFromPlan(r.recipe.id)
@@ -298,6 +307,7 @@ private fun RecipeCard(
     container: AppContainer,
     item: RecipeWithCategories,
     planned: Boolean,
+    shared: Boolean,
     onTogglePlan: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -319,6 +329,16 @@ private fun RecipeCard(
                     Icons.Default.Restaurant, null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier.size(40.dp),
+                )
+            }
+            if (shared) {
+                Icon(
+                    Icons.Default.Groups, stringResource(R.string.share_state_shared),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+                        .padding(3.dp).size(18.dp),
                 )
             }
             // Zum Wochenplan

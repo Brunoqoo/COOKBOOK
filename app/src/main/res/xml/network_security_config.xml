@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Unverschlüsseltes HTTP ist erlaubt, damit der eigene Teilen-Server im Heimnetz
+  (z. B. http://192.168.178.155:8090) zum Testen erreichbar ist.
+  Die App selbst lässt http für das Teilen nur bei Heimnetz-Adressen zu (PocketBaseClient).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

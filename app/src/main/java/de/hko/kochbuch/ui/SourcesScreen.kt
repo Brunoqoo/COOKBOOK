@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -112,7 +113,7 @@ fun SourcesScreen(container: AppContainer, onBack: () -> Unit) {
         bottomBar = {
             if (selected.size >= 2) {
                 Surface(tonalElevation = 3.dp) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { selected.clear() }) { Text(stringResource(R.string.cancel)) }
                         Spacer(Modifier.weight(1f))
                         Button(onClick = { mergeNames = selected.toList() }) {

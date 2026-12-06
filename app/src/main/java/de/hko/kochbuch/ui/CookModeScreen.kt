@@ -5,6 +5,9 @@ import androidx.compose.ui.res.stringResource
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -125,6 +128,7 @@ fun CookModeScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     stepItems(r.steps, numbers, activeStep, textStyle, selectStep)
+                    notesItem(r.notes, textStyle)
                 }
             }
         } else {
@@ -136,6 +140,7 @@ fun CookModeScreen(
                 ingredientItems(ingredients, factor, checked, textStyle, toggleIngredient)
                 item { Spacer(Modifier.height(16.dp)) }
                 stepItems(r.steps, numbers, activeStep, textStyle, selectStep)
+                notesItem(r.notes, textStyle)
                 item { Spacer(Modifier.height(48.dp)) }
             }
         }
@@ -188,4 +193,30 @@ private fun LazyListScope.stepItems(
         )
     }
     item { Spacer(Modifier.width(1.dp)) }
+}
+
+/** Tipps/Notizen des Rezepts am Ende der Zubereitung. */
+private fun LazyListScope.notesItem(notes: String, style: androidx.compose.ui.text.TextStyle) {
+    if (notes.isBlank()) return
+    item {
+        Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp)) {
+            Text(
+                stringResource(R.string.notes),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    notes,
+                    style = style,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+        }
+    }
 }

@@ -30,6 +30,7 @@ object Routes {
     const val MEMBER = "member/{id}?name={name}"
     const val SHARED = "shared/{id}?owner={owner}"
     const val UPDATE = "update/{id}"
+    const val DUPLICATES = "duplicates"
     fun member(id: String, name: String) = "member/$id?name=${Uri.encode(name)}"
     fun shared(id: String, owner: String) = "shared/$id?owner=${Uri.encode(owner)}"
     const val BROWSER = "browser?url={url}"
@@ -87,6 +88,7 @@ fun AppNavigation(container: AppContainer) {
                 onBatch = { nav.navigate(Routes.batch()) },
                 onPdf = { nav.navigate(Routes.batch(pickPdf = true)) },
                 onMembers = { nav.navigate(Routes.MEMBERS) },
+                onDuplicates = { nav.navigate(Routes.DUPLICATES) },
             )
         }
         composable(
@@ -207,6 +209,7 @@ fun AppNavigation(container: AppContainer) {
                 onManageCategories = { nav.navigate(Routes.CATEGORIES) },
                 onManageSources = { nav.navigate(Routes.SOURCES) },
                 onSharing = { nav.navigate(Routes.SHARING) },
+                onDuplicates = { nav.navigate(Routes.DUPLICATES) },
             )
         }
         composable(Routes.SHARING) {
@@ -256,6 +259,9 @@ fun AppNavigation(container: AppContainer) {
                 recipeId = entry.arguments?.getString("id").orEmpty(),
                 onBack = { nav.popBackStack() },
             )
+        }
+        composable(Routes.DUPLICATES) {
+            DuplicatesScreen(container = container, onBack = { nav.popBackStack() }, onOpen = { nav.navigate(Routes.detail(it)) })
         }
         composable(Routes.SOURCES) {
             SourcesScreen(container = container, onBack = { nav.popBackStack() })

@@ -1,5 +1,15 @@
 package de.hko.kochbuch.ui
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.filled.Groups
@@ -81,6 +91,8 @@ import de.hko.kochbuch.util.Links
 import kotlinx.coroutines.launch
 
 private const val FAVORITES = -1L
+private const val SOURCE_SHARED = "\u0001shared"
+private const val SOURCE_TAKEN = "\u0001taken"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,6 +107,7 @@ fun HomeScreen(
     onBatch: () -> Unit,
     onPdf: () -> Unit,
     onMembers: () -> Unit,
+    onDuplicates: () -> Unit,
 ) {
     val recipesFlow = remember { container.repository.observeRecipes() }
     val categoriesFlow = remember { container.repository.observeCategories() }
@@ -119,8 +132,20 @@ fun HomeScreen(
             .toList().sortedWith(compareBy({ it.first.isEmpty() }, { -it.second }, { it.first }))
     }
     var menuOpen by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
+    val sort by container.settings.sort.collectAsState(initial = "name")
+    val originsFlow = remember { container.sharing.origins }
+    val origins by originsFlow.collectAsState(initial = emptyMap())
+    val takenIds = remember(origins) { origins.values.map { it.recipeId }.toSet() }
+    val ignoredDuplicates by container.settings.ignoredDuplicates.collectAsState(initial = null)
+    val duplicateCount by produceState(0, recipes, ignoredDuplicates) {
+        val list = recipes
+        val ign = ignoredDuplicates
+        value = if (list == null || ign == null) 0
+        else withContext(Dispatchers.Default) { container.repository.findDuplicates(list, ign).size }
+    }
 
-    val filtered = remember(recipes, query, selected, source) {
+    val filtered = remember(recipes, query, selected, source, sort, sharedStates, takenIds) {
         val q = query.trim()
         recipes.orEmpty().filter { r ->
             val matchesCategory = when (selected) {
@@ -131,8 +156,20 @@ fun HomeScreen(
             val matchesQuery = q.isEmpty() ||
                 r.recipe.title.contains(q, ignoreCase = true) ||
                 r.recipe.ingredients.any { it.contains(q, ignoreCase = true) }
-            val matchesSource = source == null || Links.sourceName(r.recipe.sourceUrl) == source
+            val matchesSource = when (source) {
+                null -> true
+                SOURCE_SHARED -> r.recipe.id in sharedStates
+                SOURCE_TAKEN -> r.recipe.id in takenIds
+                else -> Links.sourceName(r.recipe.sourceUrl) == source
+            }
             matchesCategory && matchesQuery && matchesSource
+        }.let { list ->
+            when (sort) {
+                "newest" -> list.sortedByDescending { it.recipe.createdAt }
+                "updated" -> list.sortedByDescending { it.recipe.updatedAt }
+                "favorites" -> list.sortedWith(compareBy({ !it.recipe.favorite }, { it.recipe.title.lowercase() }))
+                else -> list // Datenbank liefert schon nach Name
+            }
         }
     }
 
@@ -141,6 +178,30 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name_title), fontWeight = FontWeight.SemiBold) },
                 actions = {
+                    Box {
+                        IconButton(onClick = { sortMenu = true }) {
+                            Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort))
+                        }
+                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                            listOf(
+                                "name" to R.string.sort_name,
+                                "newest" to R.string.sort_newest,
+                                "updated" to R.string.sort_updated,
+                                "favorites" to R.string.sort_favorites,
+                            ).forEach { (key, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(label)) },
+                                    onClick = {
+                                        sortMenu = false
+                                        scope.launch { container.settings.setSort(key) }
+                                    },
+                                    trailingIcon = if (sort == key) {
+                                        { Icon(Icons.Default.Check, null) }
+                                    } else null,
+                                )
+                            }
+                        }
+                    }
                     if (sharingAccount != null) {
                         IconButton(onClick = onMembers) { Icon(Icons.Default.Groups, stringResource(R.string.members)) }
                     }
@@ -219,7 +280,7 @@ fun HomeScreen(
                         label = { Text(stringResource(R.string.filter_all)) },
                     )
                 }
-                if (sources.size > 1) {
+                if (sources.size > 1 || sharingAccount != null) {
                     item {
                         Box {
                             FilterChip(
@@ -230,6 +291,8 @@ fun HomeScreen(
                                         when (source) {
                                             null -> stringResource(R.string.filter_source)
                                             "" -> stringResource(R.string.no_source)
+                                            SOURCE_SHARED -> stringResource(R.string.filter_shared_mine)
+                                            SOURCE_TAKEN -> stringResource(R.string.filter_taken)
                                             else -> source!!
                                         },
                                     )
@@ -242,6 +305,25 @@ fun HomeScreen(
                                     text = { Text(stringResource(R.string.all_sources)) },
                                     onClick = { source = null; sourceMenu = false },
                                 )
+                                if (sharingAccount != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("${stringResource(R.string.filter_shared_mine)}  (${sharedStates.size})") },
+                                        leadingIcon = { Icon(Icons.Default.Groups, null) },
+                                        onClick = { source = SOURCE_SHARED; sourceMenu = false },
+                                        trailingIcon = if (source == SOURCE_SHARED) {
+                                            { Icon(Icons.Default.Check, null) }
+                                        } else null,
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("${stringResource(R.string.filter_taken)}  (${takenIds.size})") },
+                                        leadingIcon = { Icon(Icons.Default.Download, null) },
+                                        onClick = { source = SOURCE_TAKEN; sourceMenu = false },
+                                        trailingIcon = if (source == SOURCE_TAKEN) {
+                                            { Icon(Icons.Default.Check, null) }
+                                        } else null,
+                                    )
+                                    HorizontalDivider()
+                                }
                                 sources.forEach { (name, count) ->
                                     DropdownMenuItem(
                                         text = { Text("${if (name.isEmpty()) stringResource(R.string.no_source) else name}  ($count)") },
@@ -272,6 +354,26 @@ fun HomeScreen(
                 }
             }
 
+            if (duplicateCount > 0) {
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.ContentCopy, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            if (duplicateCount == 1) stringResource(R.string.dup_banner_one)
+                            else stringResource(R.string.dup_banner, duplicateCount),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = onDuplicates) { Text(stringResource(R.string.dup_check)) }
+                    }
+                }
+            }
             when {
                 recipes == null -> Unit
                 recipes!!.isEmpty() -> EmptyState(

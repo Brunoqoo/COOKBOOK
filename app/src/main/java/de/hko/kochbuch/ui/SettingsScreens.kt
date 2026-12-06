@@ -1,5 +1,6 @@
 package de.hko.kochbuch.ui
 
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import de.hko.kochbuch.util.AppLanguage
@@ -189,6 +190,7 @@ fun SettingsScreen(
     onManageCategories: () -> Unit,
     onManageSources: () -> Unit,
     onSharing: () -> Unit,
+    onDuplicates: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -255,6 +257,10 @@ fun SettingsScreen(
             OutlinedButton(onClick = onManageSources, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.AutoMirrored.Filled.MenuBook, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.sources_title))
+            }
+            OutlinedButton(onClick = onDuplicates, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.dup_settings))
             }
             Button(onClick = onSharing, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))

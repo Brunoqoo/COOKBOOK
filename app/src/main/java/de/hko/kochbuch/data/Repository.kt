@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -152,6 +153,22 @@ private val Context.settingsStore by preferencesDataStore(name = "settings")
 class Settings(private val context: Context) {
     private val keyApi = stringPreferencesKey("claude_api_key")
     private val keyModel = stringPreferencesKey("claude_model")
+    private val keySort = stringPreferencesKey("sort")
+    private val keyIgnoredDuplicates = stringSetPreferencesKey("ignored_duplicates")
+
+    /** Sortierung der Rezeptliste: name, newest, updated, favorites */
+    val sort: Flow<String> = context.settingsStore.data.map { it[keySort] ?: "name" }
+
+    suspend fun setSort(value: String) {
+        context.settingsStore.edit { it[keySort] = value }
+    }
+
+    /** Paare, die bewusst keine Dopplung sind (DuplicateFinder.pairKey) */
+    val ignoredDuplicates: Flow<Set<String>> = context.settingsStore.data.map { it[keyIgnoredDuplicates].orEmpty() }
+
+    suspend fun ignoreDuplicate(key: String) {
+        context.settingsStore.edit { it[keyIgnoredDuplicates] = it[keyIgnoredDuplicates].orEmpty() + key }
+    }
 
     val apiKey: Flow<String> = context.settingsStore.data.map { it[keyApi].orEmpty() }
     val model: Flow<String> = context.settingsStore.data.map { it[keyModel] ?: DEFAULT_MODEL }
@@ -286,6 +303,13 @@ class RecipeRepository(
     }
 
     suspend fun findBySourceUrl(url: String) = recipes.findIdBySourceUrl(url)
+
+    /** Vermutliche Dopplungen (ohne die bewusst ignorierten Paare). */
+    fun findDuplicates(list: List<RecipeWithCategories>, ignored: Set<String>) =
+        de.hko.kochbuch.domain.DuplicateFinder.find(
+            list.map { de.hko.kochbuch.domain.DuplicateFinder.Item(it.recipe.id, it.recipe.title, it.recipe.sourceUrl, it.recipe.ingredients) },
+            ignored,
+        )
 
     /**
      * Benennt selbst eingetragene Quellen um bzw. legt sie zusammen.

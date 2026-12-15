@@ -194,6 +194,7 @@
     <string name="rename">Umbenennen</string>
     <string name="rename_category">Kategorie umbenennen</string>
     <string name="reset">Zurücksetzen</string>
+    <string name="retry">Erneut versuchen</string>
     <string name="rotate">Drehen</string>
     <string name="save">Speichern</string>
     <string name="save_failed">Speichern fehlgeschlagen: %1$s</string>
@@ -304,6 +305,9 @@
     <string name="title">Titel</string>
     <string name="to_settings">Zu den Einstellungen</string>
     <string name="total">Gesamt</string>
+    <string name="translate_download_failed">Sprachpaket konnte nicht geladen werden. Bitte Internetverbindung prüfen.</string>
+    <string name="translate_failed">Übersetzung fehlgeschlagen</string>
+    <string name="translate_unsupported">%1$s kann auf dem Gerät nicht übersetzt werden.</string>
     <string name="unit">Einheit</string>
     <string name="unknown_error">unbekannter Fehler</string>
     <string name="untitled">Ohne Titel</string>
@@ -316,6 +320,18 @@
     <string name="update_nothing">Inhaltlich gibt es keine Unterschiede (evtl. nur das Bild oder die Kategorien).</string>
     <string name="update_show">Änderungen ansehen</string>
     <string name="update_title">Neue Version</string>
+    <string name="view_already">Das Rezept ist schon auf %1$s.</string>
+    <string name="view_applied">Rezept aktualisiert</string>
+    <string name="view_apply">Anzeige dauerhaft übernehmen</string>
+    <string name="view_apply_confirm">Übernehmen</string>
+    <string name="view_apply_text">Das Rezept wird mit den umgerechneten bzw. übersetzten Texten überschrieben. Das Original geht dabei verloren.</string>
+    <string name="view_menu_metric">In metrische Einheiten umrechnen</string>
+    <string name="view_menu_translate">Auf %1$s übersetzen</string>
+    <string name="view_metric">Metrisch</string>
+    <string name="view_no_imperial">Keine amerikanischen Einheiten gefunden</string>
+    <string name="view_translate">Auf %1$s</string>
+    <string name="view_translated">Übersetzt (%1$s)</string>
+    <string name="view_translated_from">Übersetzt aus: %1$s (%2$s)</string>
     <string name="weekly_plan">Wochenplan</string>
     <string name="with_ai">Mit KI (genauer)</string>
     <string name="with_ai_needs_key">Mit KI – erst API-Schlüssel eintragen</string>

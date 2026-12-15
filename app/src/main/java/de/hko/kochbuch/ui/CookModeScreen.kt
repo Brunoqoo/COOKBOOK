@@ -70,7 +70,7 @@ fun CookModeScreen(
 
     val flow = remember(recipeId) { container.repository.observeRecipe(recipeId) }
     val data by flow.collectAsState(initial = null)
-    val r = data?.recipe
+    val r = data?.recipe?.let { rememberDisplayRecipe(container, it).recipe }
 
     var servings by rememberSaveable { mutableIntStateOf(initialServings) }
     var checked by remember { mutableStateOf(setOf<Int>()) }

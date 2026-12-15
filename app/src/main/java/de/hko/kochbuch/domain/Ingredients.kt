@@ -62,10 +62,13 @@ object IngredientParser {
         "kugel", "kugeln", "stange", "stangen", "knolle", "knollen", "kopf", "köpfe",
         "beutel", "flasche", "flaschen", "rolle", "rollen", "tafel", "tafeln", "netz",
         "cup", "cups", "tbsp", "tsp", "oz", "lb", "lbs", "pfund", "kl", "gr.",
+        "tablespoon", "tablespoons", "teaspoon", "teaspoons", "tbs", "ounce", "ounces",
+        "pound", "pounds", "pint", "pints", "quart", "quarts", "qt", "gallon", "gallons",
+        "stick", "sticks", "inch", "inches",
     )
 
     // Einheiten, die direkt an der Zahl kleben dürfen ("200g", "1,5kg", "500ml")
-    private val gluedUnit = Regex("^(kg|g|mg|ml|cl|dl|l)\\b", RegexOption.IGNORE_CASE)
+    private val gluedUnit = Regex("^(kg|g|mg|ml|cl|dl|l|oz|lbs|lb)\\b", RegexOption.IGNORE_CASE)
 
     fun parseAll(lines: List<String>): List<Ingredient> = lines.filter { it.isNotBlank() }.map { parse(it) }
 

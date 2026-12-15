@@ -46,6 +46,7 @@ class AppContainer(app: Application) {
     val webImporter = WebImporter(http, claude, WebViewFetcher(app))
     val ocr = OcrScanner(app)
     val pdfImporter = PdfImporter(app, ocr, claude)
+    val translator = de.hko.kochbuch.importer.RecipeTranslator(app, claude)
 
     /** Läuft unabhängig von Bildschirmen (z. B. Sammel-Import) */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)

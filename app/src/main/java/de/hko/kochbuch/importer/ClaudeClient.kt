@@ -13,6 +13,7 @@ import de.hko.kochbuch.data.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
@@ -91,19 +92,20 @@ class ClaudeClient(
         return ask(content, categories)
     }
 
-    private suspend fun ask(userContent: JsonObject, categories: List<String>): RecipeDraft {
+    /** Schickt eine Anfrage an Claude und gibt die Textantwort zurück. */
+    suspend fun complete(system: String, content: JsonElement, maxTokens: Int): String {
         val key = settings.apiKeyNow()
         if (key.isBlank()) throw IOException(AppText.get(R.string.err_no_key))
         val model = settings.modelNow()
 
         val body = buildJsonObject {
             put("model", model)
-            put("max_tokens", 8000)
-            put("system", systemPrompt(categories))
+            put("max_tokens", maxTokens)
+            put("system", system)
             putJsonArray("messages") {
                 addJsonObject {
                     put("role", "user")
-                    put("content", userContent["content"]!!)
+                    put("content", content)
                 }
             }
         }.toString()
@@ -137,10 +139,14 @@ class ClaudeClient(
         }
 
         val root = json.parseToJsonElement(responseText).jsonObject
-        val answer = root["content"]!!.jsonArray
+        return root["content"]!!.jsonArray
             .map { it.jsonObject }
             .filter { it["type"]?.jsonPrimitive?.content == "text" }
             .joinToString("") { it["text"]!!.jsonPrimitive.content }
+    }
+
+    private suspend fun ask(userContent: JsonObject, categories: List<String>): RecipeDraft {
+        val answer = complete(systemPrompt(categories), userContent["content"]!!, 8000)
 
         val start = answer.indexOf('{')
         val end = answer.lastIndexOf('}')

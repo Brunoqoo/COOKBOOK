@@ -1,5 +1,9 @@
 package de.hko.kochbuch.ui
 
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material3.Switch
@@ -113,6 +117,7 @@ fun RecipeDetailScreen(
 
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmApply by remember { mutableStateOf(false) }
     var showBring by remember { mutableStateOf(false) }
     var servings by rememberSaveable(recipeId) { mutableStateOf(0) }
 
@@ -124,7 +129,9 @@ fun RecipeDetailScreen(
         }) { Box(Modifier.padding(it)) }
         return
     }
-    val r = data.recipe
+    val original = data.recipe
+    val display = rememberDisplayRecipe(container, original)
+    val r = display.recipe
     LaunchedEffect(r.id) { if (servings == 0) servings = r.servings }
     val current = if (servings == 0) r.servings else servings
     val factor = current.toDouble() / r.servings.coerceAtLeast(1)
@@ -157,6 +164,39 @@ fun RecipeDetailScreen(
                                     shareRecipe(context, r, ingredients.map { it.format(factor) }, current)
                                 },
                             )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.view_menu_metric)) },
+                                leadingIcon = { Icon(Icons.Default.Straighten, null) },
+                                trailingIcon = if (display.options.metric) {
+                                    { Icon(Icons.Default.Check, null) }
+                                } else null,
+                                onClick = {
+                                    menuOpen = false
+                                    val on = !display.options.metric
+                                    display.setOptions(display.options.copy(metric = on))
+                                    if (on && !display.canMetric) {
+                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.view_no_imperial)) }
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.view_menu_translate, languageName(display.target, display.target))) },
+                                leadingIcon = { Icon(Icons.Default.Translate, null) },
+                                trailingIcon = if (display.options.translate) {
+                                    { Icon(Icons.Default.Check, null) }
+                                } else null,
+                                onClick = {
+                                    menuOpen = false
+                                    display.setOptions(display.options.copy(translate = !display.options.translate))
+                                },
+                            )
+                            if (display.changed) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.view_apply)) },
+                                    leadingIcon = { Icon(Icons.Default.Save, null) },
+                                    onClick = { menuOpen = false; confirmApply = true },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.delete)) },
                                 leadingIcon = { Icon(Icons.Default.Delete, null) },
@@ -219,6 +259,10 @@ fun RecipeDetailScreen(
                                 }
                             }
                         }
+                    }
+                    if (display.canMetric || display.foreign || display.options.metric || display.options.translate) {
+                        Spacer(Modifier.height(8.dp))
+                        RecipeViewChips(display)
                     }
                     if (data.categories.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
@@ -391,6 +435,28 @@ fun RecipeDetailScreen(
                 }) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
+    if (confirmApply) {
+        AlertDialog(
+            onDismissRequest = { confirmApply = false },
+            title = { Text(stringResource(R.string.view_apply)) },
+            text = { Text(stringResource(R.string.view_apply_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmApply = false
+                    scope.launch {
+                        container.repository.putRecipe(
+                            r.copy(updatedAt = System.currentTimeMillis()),
+                            data.categories.map { it.id }.toSet(),
+                        )
+                        container.translator.setOptions(r.id, de.hko.kochbuch.importer.ViewOptions())
+                        snackbar.showSnackbar(context.getString(R.string.view_applied))
+                    }
+                }) { Text(stringResource(R.string.view_apply_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmApply = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 

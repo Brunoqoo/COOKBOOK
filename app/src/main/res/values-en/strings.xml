@@ -194,6 +194,7 @@
     <string name="rename">Rename</string>
     <string name="rename_category">Rename category</string>
     <string name="reset">Reset</string>
+    <string name="retry">Try again</string>
     <string name="rotate">Rotate</string>
     <string name="save">Save</string>
     <string name="save_failed">Saving failed: %1$s</string>
@@ -304,6 +305,9 @@
     <string name="title">Title</string>
     <string name="to_settings">Go to settings</string>
     <string name="total">Total</string>
+    <string name="translate_download_failed">Could not download the language pack. Please check your internet connection.</string>
+    <string name="translate_failed">Translation failed</string>
+    <string name="translate_unsupported">%1$s cannot be translated on this device.</string>
     <string name="unit">Unit</string>
     <string name="unknown_error">unknown error</string>
     <string name="untitled">Untitled</string>
@@ -316,6 +320,18 @@
     <string name="update_nothing">There are no differences in the content (maybe only the image or categories).</string>
     <string name="update_show">View changes</string>
     <string name="update_title">New version</string>
+    <string name="view_already">This recipe is already in %1$s.</string>
+    <string name="view_applied">Recipe updated</string>
+    <string name="view_apply">Keep this version permanently</string>
+    <string name="view_apply_confirm">Apply</string>
+    <string name="view_apply_text">The recipe will be overwritten with the converted or translated texts. The original will be lost.</string>
+    <string name="view_menu_metric">Convert to metric units</string>
+    <string name="view_menu_translate">Translate to %1$s</string>
+    <string name="view_metric">Metric</string>
+    <string name="view_no_imperial">No imperial units found</string>
+    <string name="view_translate">In %1$s</string>
+    <string name="view_translated">Translated (%1$s)</string>
+    <string name="view_translated_from">Translated from %1$s (%2$s)</string>
     <string name="weekly_plan">Meal plan</string>
     <string name="with_ai">With AI (more accurate)</string>
     <string name="with_ai_needs_key">With AI – enter an API key first</string>

@@ -73,7 +73,7 @@ object IngredientParser {
     fun parseAll(lines: List<String>): List<Ingredient> = lines.filter { it.isNotBlank() }.map { parse(it) }
 
     fun parse(line: String): Ingredient {
-        val raw = line.trim()
+        val raw = SchemaParens.collapse(line.trim())
         var s = raw.trimStart('•', '-', '*', '–', '·', '○', '▪', ' ', '\t')
         if (s.isEmpty()) return Ingredient(raw = raw, name = raw)
 
@@ -97,7 +97,7 @@ object IngredientParser {
         var amountMax: Double? = null
 
         // Bereich: "2-3", "2 – 3", "2 bis 3"
-        val rangeMatch = Regex("^\\s*(-|–|bis)\\s*").find(s.substring(pos))
+        val rangeMatch = Regex("^\\s*(-|–|bis|to)\\s+|^\\s*(-|–)\\s*").find(s.substring(pos))
         if (rangeMatch != null) {
             val second = parseNumber(s, pos + rangeMatch.value.length)
             if (second != null) {

@@ -30,4 +30,15 @@ class UnitConverterTest {
     @Test fun inchPieces() = assertEquals("cut into 2,5 cm pieces", txt("cut into 1-inch pieces"))
     @Test fun germanTextUntouched() = assertEquals("Bei 180 °C backen.", txt("Bei 180 °C backen."))
     @Test fun inWordNotTouched() = assertEquals("Stir in the flour", txt("Stir in the flour"))
+
+    @Test fun spoonsGerman() = assertEquals("1 TL garam masala", UnitConverter.convertIngredient("1 teaspoon garam masala", "de"))
+    @Test fun tablespoonsGerman() = assertEquals("3 EL oil (or ghee)", UnitConverter.convertIngredient("3 tablespoons oil ((or ghee))", "de"))
+    @Test fun spoonRangeWithTo() = assertEquals(
+        "½–1 TL chili powder (use 1 ½ TL for extra heat)",
+        UnitConverter.convertIngredient("½ to 1 teaspoon chili powder ((use 1 ½ teaspoons for extra heat))", "de"),
+    )
+    @Test fun spoonsEnglishShort() = assertEquals("1 tbsp lemon juice", UnitConverter.convertIngredient("1 tablespoon lemon juice", "en"))
+    @Test fun metricInBracketsWins() = assertEquals("700 g chicken boneless", ing("1 1/2 lbs (700 grams) chicken boneless"))
+    @Test fun metricInBracketsCup() = assertEquals("180 g onions", ing("1 1/2 cups (180 grams) onions"))
+    @Test fun spoonInText() = assertEquals("or ¾ EL grated ginger", UnitConverter.convertText("or ¾ tbsp grated ginger", "de"))
 }

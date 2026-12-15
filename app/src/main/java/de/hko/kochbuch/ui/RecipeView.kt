@@ -74,7 +74,7 @@ fun rememberDisplayRecipe(container: AppContainer, original: RecipeEntity): Disp
     val fields = remember(original) {
         UnitConverter.Fields(original.ingredients, original.steps, original.notes, original.description)
     }
-    val converted = remember(fields) { UnitConverter.convert(fields) }
+    val converted = remember(fields, target) { UnitConverter.convert(fields, target) }
     val canMetric = converted != fields
     val base = if (options.metric && canMetric) {
         original.copy(

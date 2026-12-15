@@ -111,8 +111,11 @@ object SchemaRecipe {
             s.split('\n').joinToString("\n") { Jsoup.parse(it).text() }
         } else {
             Jsoup.parse(s).text().trim()
-        }
+        }.let(::collapseParens)
     }
+
+    /** "((Hinweis))" -> "(Hinweis)" – manche Seiten liefern doppelte Klammern. */
+    fun collapseParens(s: String): String = s.replace(Regex("\\(\\(([^()]*)\\)\\)"), "($1)")
 
     /** "4 Portionen" -> (4, "Portionen"), "12" -> (12, "Portionen") */
     fun parseYield(text: String?): Pair<Int?, String> {

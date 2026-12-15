@@ -15,6 +15,21 @@ object UnitConverter {
 
     private enum class Kind { CUP, OZ, LB, FLOZ, PINT, QUART, GALLON, STICK, INCH }
 
+    private val tablespoons = setOf("tbsp", "tbsps", "tbs", "tablespoon", "tablespoons", "tbl")
+    private val teaspoons = setOf("tsp", "tsps", "teaspoon", "teaspoons")
+
+    /** Löffel in der üblichen Kurzform der App-Sprache: Deutsch EL/TL, sonst tbsp/tsp. */
+    private fun spoon(table: Boolean, lang: String) = when {
+        lang == "de" -> if (table) "EL" else "TL"
+        else -> if (table) "tbsp" else "tsp"
+    }
+
+    // "(700 grams)" direkt hinter einer amerikanischen Angabe – dann diese nehmen
+    private val metricInBrackets = Regex(
+        "^\\(\\s*(\\d+(?:[.,]\\d+)?)\\s*(g|grams?|gramm|kg|kilograms?|ml|milliliters?|millilitres?|l|liters?|litres?)\\.?\\s*\\)\\s*",
+        RegexOption.IGNORE_CASE,
+    )
+
     private val unitKinds = mapOf(
         "cup" to Kind.CUP, "cups" to Kind.CUP,
         "oz" to Kind.OZ, "ounce" to Kind.OZ, "ounces" to Kind.OZ,
@@ -50,12 +65,24 @@ object UnitConverter {
 
     // ---------- Zutaten ----------
 
-    fun convertIngredient(line: String): String {
+    fun convertIngredient(input: String, lang: String = "en"): String {
+        val line = SchemaParens.collapse(input)
         val ing = IngredientParser.parse(line)
         if (ing.isHeader) return line
-        val amount = ing.amount ?: return convertText(line)
+        val amount = ing.amount ?: return convertText(line, lang)
         var name = ing.name
-        var kind = unitKinds[ing.unit.lowercase().removeSuffix(".")]
+        val unitKey = ing.unit.lowercase().removeSuffix(".")
+        if (unitKey in tablespoons || unitKey in teaspoons) {
+            val sb = StringBuilder()
+            if (ing.prefix.isNotEmpty()) sb.append(ing.prefix).append(' ')
+            sb.append(formatAmount(amount))
+            ing.amountMax?.let { sb.append('–').append(formatAmount(it)) }
+            sb.append(' ').append(spoon(unitKey in tablespoons, lang))
+            val rest = convertText(name.replace(Regex("^of\\s+", RegexOption.IGNORE_CASE), ""), lang)
+            if (rest.isNotBlank()) sb.append(' ').append(rest.trim())
+            return sb.toString()
+        }
+        var kind = unitKinds[unitKey]
         if (kind == null && ing.unit.isEmpty()) {
             // "fl oz" / "fl. oz." besteht aus zwei Wörtern
             val fl = Regex("^fl\\.?\\s*oz\\.?\\s*", RegexOption.IGNORE_CASE).find(name)
@@ -64,9 +91,26 @@ object UnitConverter {
                 name = name.substring(fl.value.length)
             }
         }
-        if (kind == null) return convertText(line)
+        if (kind == null) return convertText(line, lang)
         name = name.replace(Regex("^of\\s+", RegexOption.IGNORE_CASE), "")
-        name = convertText(name)
+        // Steht die metrische Menge schon dabei ("1 ½ lbs (700 grams) chicken"), die nehmen
+        metricInBrackets.find(name)?.let { m ->
+            val value = m.groupValues[1].replace(',', '.').toDoubleOrNull()
+            if (value != null) {
+                val u = m.groupValues[2].lowercase()
+                val unit = when {
+                    u.startsWith("kg") || u.startsWith("kilo") -> "kg"
+                    u.startsWith("g") -> "g"
+                    u.startsWith("ml") || u.startsWith("milli") -> "ml"
+                    else -> "l"
+                }
+                val rest = convertText(name.substring(m.value.length), lang)
+                val factor = if (unit == "kg" || unit == "l") 1000.0 else 1.0
+                val base = if (unit == "kg") "g" else if (unit == "l") "ml" else unit
+                return buildLine(ing.prefix, value * factor, null, base, rest)
+            }
+        }
+        name = convertText(name, lang)
 
         val (perUnit, unit) = when (kind) {
             Kind.CUP -> gramsPerCup(name)?.let { it to "g" } ?: (CUP_ML to "ml")
@@ -124,9 +168,14 @@ object UnitConverter {
     private val cups = Regex("$NUM\\s*(?:cups?)(?![a-z])", RegexOption.IGNORE_CASE)
     private val quarts = Regex("$NUM\\s*(?:quarts?|qt\\.?)(?![a-z])", RegexOption.IGNORE_CASE)
 
-    fun convertText(text: String): String {
+    private val tbspText = Regex("(?<=\\d|\\d |[½¼¾⅓⅔] )(?:tablespoons?|tbsps?|tbs)\\.?(?![a-zA-Z])", RegexOption.IGNORE_CASE)
+    private val tspText = Regex("(?<=\\d|\\d |[½¼¾⅓⅔] )(?:teaspoons?|tsps?)\\.?(?![a-zA-Z])", RegexOption.IGNORE_CASE)
+
+    fun convertText(text: String, lang: String = "en"): String {
         if (text.isBlank()) return text
-        var s = text
+        var s = SchemaParens.collapse(text)
+        s = tbspText.replace(s) { spoon(true, lang) }
+        s = tspText.replace(s) { spoon(false, lang) }
         s = tempRange.replace(s) { "${celsius(it.groupValues[1])}–${celsius(it.groupValues[2])} °C" }
         s = temp.replace(s) { "${celsius(it.groupValues[1])} °C" }
         s = dims.replace(s) { m ->
@@ -172,13 +221,16 @@ object UnitConverter {
         val description: String,
     )
 
-    fun convert(f: Fields) = Fields(
-        ingredients = f.ingredients.map { convertIngredient(it) },
-        steps = f.steps.map { convertText(it) },
-        notes = convertText(f.notes),
-        description = convertText(f.description),
+    fun convert(f: Fields, lang: String = "en") = Fields(
+        ingredients = f.ingredients.map { convertIngredient(it, lang) },
+        steps = f.steps.map { convertText(it, lang) },
+        notes = convertText(f.notes, lang),
+        description = convertText(f.description, lang),
     )
+}
 
-    /** Enthält das Rezept etwas, das umgerechnet würde? */
-    fun hasImperial(f: Fields): Boolean = convert(f) != f
+/** Doppelte Klammern "((…))" zu einfachen – manche Webseiten liefern sie so. */
+object SchemaParens {
+    private val double = Regex("\\(\\(([^()]*)\\)\\)")
+    fun collapse(s: String): String = double.replace(s, "($1)")
 }

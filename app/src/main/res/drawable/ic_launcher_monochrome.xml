@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pixel-Keule mit Biss (eigener Entwurf), 20x20 Raster -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M56.9,30.8h5.8v2.9h-5.8zM51.1,33.7h17.4v2.9h-17.4zM48.2,36.6h23.2v2.9h-23.2zM48.2,39.5h23.2v2.9h-23.2zM45.3,42.4h29v2.9h-29zM45.3,45.3h29v2.9h-29zM42.4,48.2h31.9v2.9h-31.9zM42.4,51.1h29v2.9h-29zM42.4,54h29v2.9h-29zM42.4,56.9h23.2v2.9h-23.2zM39.5,59.8h23.2v2.9h-23.2zM27.9,62.7h5.8v2.9h-5.8zM36.6,62.7h11.6v2.9h-11.6zM27.9,65.6h17.4v2.9h-17.4zM27.9,68.5h14.5v2.9h-14.5zM27.9,71.4h14.5v2.9h-14.5zM33.7,74.3h11.6v2.9h-11.6zM33.7,77.2h8.7v2.9h-8.7z"/>
+</vector>

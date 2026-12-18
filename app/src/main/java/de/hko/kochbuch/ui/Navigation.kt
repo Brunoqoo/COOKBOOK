@@ -27,6 +27,7 @@ object Routes {
     const val SOURCES = "sources"
     const val SHARING = "sharing"
     const val MEMBERS = "members"
+    const val FEED = "feed"
     const val MEMBER = "member/{id}?name={name}"
     const val SHARED = "shared/{id}?owner={owner}"
     const val UPDATE = "update/{id}"
@@ -64,6 +65,7 @@ fun AppNavigation(container: AppContainer) {
                 container.pendingBatchPdfs.value = inc.uris
                 nav.navigate(Routes.batch())
             }
+            Incoming.OpenShared -> nav.navigate(Routes.FEED) { launchSingleTop = true }
             null -> Unit
         }
         container.incoming.value = null
@@ -87,7 +89,7 @@ fun AppNavigation(container: AppContainer) {
                 onPlan = { nav.navigate(Routes.PLAN) },
                 onBatch = { nav.navigate(Routes.batch()) },
                 onPdf = { nav.navigate(Routes.batch(pickPdf = true)) },
-                onMembers = { nav.navigate(Routes.MEMBERS) },
+                onMembers = { nav.navigate(Routes.FEED) },
                 onDuplicates = { nav.navigate(Routes.DUPLICATES) },
             )
         }
@@ -214,6 +216,14 @@ fun AppNavigation(container: AppContainer) {
         }
         composable(Routes.SHARING) {
             SharingScreen(container = container, onBack = { nav.popBackStack() }, onMembers = { nav.navigate(Routes.MEMBERS) })
+        }
+        composable(Routes.FEED) {
+            SharedFeedScreen(
+                container = container,
+                onBack = { nav.popBackStack() },
+                onMembers = { nav.navigate(Routes.MEMBERS) },
+                onOpen = { remoteId, owner -> nav.navigate(Routes.shared(remoteId, owner)) },
+            )
         }
         composable(Routes.MEMBERS) {
             MembersScreen(

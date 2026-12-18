@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.Dispatchers
@@ -154,6 +155,22 @@ class Settings(private val context: Context) {
     private val keyApi = stringPreferencesKey("claude_api_key")
     private val keyModel = stringPreferencesKey("claude_model")
     private val keySort = stringPreferencesKey("sort")
+    private val keyNotifyShared = booleanPreferencesKey("notify_shared")
+    private val keyNotifyAsked = booleanPreferencesKey("notify_asked")
+
+    /** Benachrichtigung bei neuen geteilten Rezepten */
+    val notifyShared: Flow<Boolean> = context.settingsStore.data.map { it[keyNotifyShared] ?: true }
+
+    suspend fun setNotifyShared(value: Boolean) {
+        context.settingsStore.edit { it[keyNotifyShared] = value }
+    }
+
+    /** Wurde schon einmal nach der Benachrichtigungs-Erlaubnis gefragt? */
+    val notifyAsked: Flow<Boolean> = context.settingsStore.data.map { it[keyNotifyAsked] ?: false }
+
+    suspend fun setNotifyAsked() {
+        context.settingsStore.edit { it[keyNotifyAsked] = true }
+    }
     private val keyIgnoredDuplicates = stringSetPreferencesKey("ignored_duplicates")
 
     /** Sortierung der Rezeptliste: name, newest, updated, favorites */

@@ -34,6 +34,8 @@ class MainActivity : AppCompatActivity() {
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
         when (intent.action) {
+            de.hko.kochbuch.sharing.SharedRecipesWorker.ACTION_OPEN_SHARED ->
+                container.incoming.value = Incoming.OpenShared
             Intent.ACTION_SEND -> {
                 when {
                     intent.type?.startsWith("image/") == true ->

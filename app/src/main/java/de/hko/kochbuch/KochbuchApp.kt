@@ -29,6 +29,8 @@ sealed interface Incoming {
     data class Link(val url: String) : Incoming
     data class Images(val uris: List<Uri>) : Incoming
     data class Pdfs(val uris: List<Uri>) : Incoming
+    /** Benachrichtigung "neue geteilte Rezepte" angetippt */
+    data object OpenShared : Incoming
 }
 
 class AppContainer(app: Application) {
@@ -78,5 +80,7 @@ class KochbuchApp : Application() {
         // Offene Uploads geteilter Rezepte nachholen
         container.sharing.syncInBackground()
         container.sharing.checkUpdatesInBackground(force = true)
+        // Regelmäßig nach neuen geteilten Rezepten schauen (Benachrichtigung)
+        de.hko.kochbuch.sharing.SharedRecipesWorker.schedule(this)
     }
 }

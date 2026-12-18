@@ -46,6 +46,7 @@ class PocketBaseClient(private val http: OkHttpClient) {
         val categories: List<String>,
         val sourceName: String,
         val updated: String,
+        val created: String = "",
     )
     data class Auth(val token: String, val record: JsonObject)
 
@@ -176,6 +177,14 @@ class PocketBaseClient(private val http: OkHttpClient) {
             sort = "title",
         ).map { summary(server, it) }
 
+    /** Alle geteilten Rezepte der Gruppe (die API-Regeln begrenzen auf die eigene Gruppe). */
+    suspend fun listAllShared(server: String, token: String): List<SharedSummary> =
+        listAll(
+            server, token, "shared_recipes",
+            fields = "id,owner,title,image,categories,sourceName,updated,created",
+            sort = "-created",
+        ).map { summary(server, it) }
+
     /** Ein geteiltes Rezept komplett (Übersicht + Rezeptdaten). */
     suspend fun getShared(server: String, token: String, id: String): Pair<SharedSummary, JsonObject> {
         val o = call(Request.Builder().url(server + "/api/collections/shared_recipes/records/$id").get().build(), token)
@@ -196,6 +205,7 @@ class PocketBaseClient(private val http: OkHttpClient) {
             categories = runCatching { o["categories"]!!.jsonArray.map { it.jsonPrimitive.content } }.getOrDefault(emptyList()),
             sourceName = o["sourceName"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             updated = o["updated"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            created = o["created"]?.jsonPrimitive?.contentOrNull.orEmpty(),
         )
     }
 

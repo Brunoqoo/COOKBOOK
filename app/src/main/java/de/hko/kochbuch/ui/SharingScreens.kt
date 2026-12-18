@@ -1,5 +1,10 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.sharing.SharedRecipesWorker
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.filled.Notifications
+import android.Manifest
+import android.os.Build
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -251,6 +256,8 @@ fun SharingScreen(container: AppContainer, onBack: () -> Unit, onMembers: () -> 
                     Text(stringResource(R.string.members))
                 }
 
+                NotifySetting(container)
+
                 HorizontalDivider()
                 val shared = states.size
                 val pending = states.values.count { it.pending }
@@ -400,5 +407,37 @@ fun MembersScreen(container: AppContainer, onBack: () -> Unit, onOpenMember: (id
                 HorizontalDivider(Modifier.padding(start = 80.dp))
             }
         }
+    }
+}
+
+
+/** Schalter: Benachrichtigung bei neuen geteilten Rezepten. */
+@Composable
+private fun NotifySetting(container: AppContainer) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val enabled by container.settings.notifyShared.collectAsState(initial = true)
+    var allowed by remember { mutableStateOf(SharedRecipesWorker.canNotify(context)) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = SharedRecipesWorker.canNotify(context)
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Notifications, null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.notif_setting), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(if (enabled && !allowed) R.string.notif_blocked else R.string.notif_setting_text),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (enabled && !allowed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = enabled,
+            onCheckedChange = { on ->
+                scope.launch { container.settings.setNotifyShared(on) }
+                if (on && !allowed && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            },
+        )
     }
 }

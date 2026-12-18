@@ -1,5 +1,9 @@
 package de.hko.kochbuch.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import kotlinx.coroutines.withContext
@@ -133,6 +137,15 @@ fun HomeScreen(
     }
     var menuOpen by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
+    val unseenShared by container.sharing.unseenCount.collectAsState(initial = 0)
+    val notifyAsked by container.settings.notifyAsked.collectAsState(initial = true)
+    val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(sharingAccount, notifyAsked) {
+        if (sharingAccount != null && !notifyAsked && Build.VERSION.SDK_INT >= 33) {
+            container.settings.setNotifyAsked()
+            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     val sort by container.settings.sort.collectAsState(initial = "name")
     val originsFlow = remember { container.sharing.origins }
     val origins by originsFlow.collectAsState(initial = emptyMap())
@@ -203,7 +216,11 @@ fun HomeScreen(
                         }
                     }
                     if (sharingAccount != null) {
-                        IconButton(onClick = onMembers) { Icon(Icons.Default.Groups, stringResource(R.string.members)) }
+                        IconButton(onClick = onMembers) {
+                            BadgedBox(badge = { if (unseenShared > 0) Badge { Text("$unseenShared") } }) {
+                                Icon(Icons.Default.Groups, stringResource(R.string.feed_title))
+                            }
+                        }
                     }
                     IconButton(onClick = onPlan) {
                         BadgedBox(badge = {

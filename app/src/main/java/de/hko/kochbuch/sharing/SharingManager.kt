@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import de.hko.kochbuch.data.ImageStore
 import de.hko.kochbuch.data.KochbuchDatabase
@@ -21,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -91,7 +94,26 @@ class SharingManager(
         val groupId = stringPreferencesKey("groupId")
         val groupName = stringPreferencesKey("groupName")
         val avatarUrl = stringPreferencesKey("avatarUrl")
+        val seen = stringSetPreferencesKey("seenShared")
+        val notified = stringSetPreferencesKey("notifiedShared")
+        val seenInit = booleanPreferencesKey("seenInit")
     }
+
+    /** Ein geteiltes Rezept eines anderen Mitglieds mit Namen des Erstellers. */
+    data class FeedItem(val recipe: PocketBaseClient.SharedSummary, val ownerName: String, val ownerAvatar: String?)
+
+    private val _feed = MutableStateFlow<List<FeedItem>?>(null)
+    /** Rezepte der anderen Mitglieder (null = noch nicht geladen) */
+    val feed: StateFlow<List<FeedItem>?> = _feed
+
+    /** Bereits angesehene geteilte Rezepte (Server-IDs) */
+    val seen: Flow<Set<String>> = context.sharingStore.data.map { it[Keys.seen].orEmpty() }
+
+    /** Anzahl neuer, noch nicht angesehener Rezepte der anderen */
+    val unseenCount: Flow<Int> = combine(_feed, seen, origins) { f, s, o ->
+        f.orEmpty().count { it.recipe.id !in s && it.recipe.id !in o }
+    }
+    private var lastFeedRefresh = 0L
 
     val account: Flow<SharingAccount?> = context.sharingStore.data.map { it.toAccount() }
 
@@ -190,6 +212,7 @@ class SharingManager(
         context.sharingStore.edit { it.clear() }
         states.clear()
         token = null
+        _feed.value = null
     }
 
     suspend fun members(): List<Pair<PocketBaseClient.Member, Int>> {
@@ -257,6 +280,68 @@ class SharingManager(
         if (!force && System.currentTimeMillis() - lastUpdateCheck < 120_000L) return
         lastUpdateCheck = System.currentTimeMillis()
         scope.launch { runCatching { checkUpdates() } }
+        refreshFeedInBackground(force)
+    }
+
+    // ---- Alle geteilten Rezepte / Neu-Markierung ----
+
+    /** Lädt alle geteilten Rezepte der anderen Mitglieder. */
+    suspend fun refreshFeed(): List<FeedItem> {
+        val acc = currentAccount() ?: return emptyList<FeedItem>().also { _feed.value = it }
+        val t = ensureToken(acc)
+        val members = client.members(acc.server, t).associateBy { it.id }
+        val items = client.listAllShared(acc.server, t)
+            .filter { it.ownerId != acc.userId }
+            .map { FeedItem(it, members[it.ownerId]?.name ?: "?", members[it.ownerId]?.avatarUrl) }
+        val ids = items.map { it.recipe.id }.toSet()
+        context.sharingStore.edit { prefs ->
+            if (prefs[Keys.seenInit] != true) {
+                // Beim ersten Mal gilt alles Vorhandene als angesehen – sonst wäre alles "neu"
+                prefs[Keys.seen] = ids
+                prefs[Keys.notified] = ids
+                prefs[Keys.seenInit] = true
+            } else {
+                // Gelöschte Rezepte aus den Listen entfernen
+                prefs[Keys.seen] = prefs[Keys.seen].orEmpty() intersect ids
+                prefs[Keys.notified] = prefs[Keys.notified].orEmpty() intersect ids
+            }
+        }
+        _feed.value = items
+        lastFeedRefresh = System.currentTimeMillis()
+        return items
+    }
+
+    fun refreshFeedInBackground(force: Boolean = false) {
+        if (!force && System.currentTimeMillis() - lastFeedRefresh < 120_000L) return
+        lastFeedRefresh = System.currentTimeMillis()
+        scope.launch { runCatching { refreshFeed() } }
+    }
+
+    suspend fun markSeen(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        context.sharingStore.edit {
+            it[Keys.seen] = it[Keys.seen].orEmpty() + ids
+            it[Keys.notified] = it[Keys.notified].orEmpty() + ids
+        }
+    }
+
+    suspend fun markAllSeen() = markSeen(_feed.value.orEmpty().map { it.recipe.id })
+
+    /**
+     * Für die Benachrichtigung: neue Rezepte, die weder angesehen noch schon gemeldet sind.
+     * Sie gelten danach als gemeldet.
+     */
+    suspend fun takeNewForNotification(): List<FeedItem> {
+        val items = refreshFeed()
+        val prefs = context.sharingStore.data.first()
+        val seen = prefs[Keys.seen].orEmpty()
+        val notified = prefs[Keys.notified].orEmpty()
+        val taken = originDao.getAll().map { it.remoteId }.toSet()
+        val fresh = items.filter { it.recipe.id !in seen && it.recipe.id !in notified && it.recipe.id !in taken }
+        if (fresh.isNotEmpty()) {
+            context.sharingStore.edit { it[Keys.notified] = it[Keys.notified].orEmpty() + fresh.map { f -> f.recipe.id } }
+        }
+        return fresh
     }
 
     /** Neue Version nicht übernehmen – Hinweis erst bei der nächsten Änderung wieder. */

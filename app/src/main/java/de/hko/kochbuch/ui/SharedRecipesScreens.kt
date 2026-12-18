@@ -1,5 +1,23 @@
 package de.hko.kochbuch.ui
 
+import de.hko.kochbuch.sharing.SharingManager
+import de.hko.kochbuch.sharing.SharedRecipesWorker
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,6 +104,8 @@ fun MemberRecipesScreen(
     var recipes by remember { mutableStateOf<List<PocketBaseClient.SharedSummary>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val seen by container.sharing.seen.collectAsState(initial = emptySet())
 
     LaunchedEffect(memberId) {
         runCatching { container.sharing.listShared(memberId) }
@@ -134,7 +154,10 @@ fun MemberRecipesScreen(
                             origin.remoteUpdated != r.updated -> TakeoverState.UPDATE
                             else -> TakeoverState.TAKEN
                         }
-                        SharedCard(r, state) { onOpen(r.id) }
+                        SharedCard(r, state, isNew = r.id !in seen && origin == null) {
+                            scope.launch { container.sharing.markSeen(listOf(r.id)) }
+                            onOpen(r.id)
+                        }
                     }
                 }
             }
@@ -143,7 +166,13 @@ fun MemberRecipesScreen(
 }
 
 @Composable
-private fun SharedCard(r: PocketBaseClient.SharedSummary, state: TakeoverState, onClick: () -> Unit) {
+private fun SharedCard(
+    r: PocketBaseClient.SharedSummary,
+    state: TakeoverState,
+    isNew: Boolean = false,
+    owner: String? = null,
+    onClick: () -> Unit,
+) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(MaterialTheme.colorScheme.surfaceVariant),
@@ -169,9 +198,27 @@ private fun SharedCard(r: PocketBaseClient.SharedSummary, state: TakeoverState, 
                     )
                 }
             }
+            if (isNew) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primary,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.feed_new_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (owner != null) {
+                Text(owner, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             val sub = (r.categories + listOfNotNull(r.sourceName.ifBlank { null })).joinToString(" · ")
             if (sub.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
@@ -345,6 +392,221 @@ fun SharedRecipeScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(16.dp),
                             )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+/**
+ * Alle geteilten Rezepte der anderen Mitglieder – mit Neu-Markierung,
+ * Filter nach Mitglied und Sortierung.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SharedFeedScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+    onMembers: () -> Unit,
+    onOpen: (remoteId: String, ownerName: String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val feed by container.sharing.feed.collectAsState()
+    val seen by container.sharing.seen.collectAsState(initial = emptySet())
+    val originsFlow = remember { container.sharing.origins }
+    val origins by originsFlow.collectAsState(initial = emptyMap())
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var member by rememberSaveable { mutableStateOf<String?>(null) }
+    var onlyNew by rememberSaveable { mutableStateOf(false) }
+    var sort by rememberSaveable { mutableStateOf("member") }
+    var menuOpen by remember { mutableStateOf(false) }
+
+    fun load() {
+        loading = true
+        error = null
+        scope.launch {
+            runCatching { container.sharing.refreshFeed() }.onFailure { error = it.message }
+            loading = false
+        }
+    }
+    LaunchedEffect(Unit) {
+        SharedRecipesWorker.cancelNotification(context)
+        load()
+    }
+
+    val items = feed.orEmpty()
+    fun isNew(i: SharingManager.FeedItem) = i.recipe.id !in seen && i.recipe.id !in origins
+    val newCount = items.count { isNew(it) }
+    val members = remember(items) {
+        items.groupBy { it.recipe.ownerId }
+            .map { (id, list) -> Triple(id, list.first().ownerName, list.size) }
+            .sortedBy { it.second.lowercase() }
+    }
+    val q = query.trim()
+    val filtered = items.filter { i ->
+        (member == null || i.recipe.ownerId == member) &&
+            (!onlyNew || isNew(i)) &&
+            (q.isEmpty() || i.recipe.title.contains(q, true) || i.ownerName.contains(q, true) ||
+                i.recipe.categories.any { it.contains(q, true) })
+    }.let { list ->
+        when (sort) {
+            "newest" -> list.sortedByDescending { it.recipe.created }
+            "name" -> list.sortedBy { it.recipe.title.lowercase() }
+            else -> list.sortedWith(compareBy({ it.ownerName.lowercase() }, { it.recipe.title.lowercase() }))
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.feed_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                },
+                actions = {
+                    IconButton(onClick = onMembers) { Icon(Icons.Default.Groups, stringResource(R.string.members)) }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            listOf(
+                                "member" to R.string.feed_sort_member,
+                                "newest" to R.string.sort_newest,
+                                "name" to R.string.sort_name,
+                            ).forEach { (key, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(label)) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, null) },
+                                    trailingIcon = if (sort == key) {
+                                        { Icon(Icons.Default.Check, null) }
+                                    } else null,
+                                    onClick = { sort = key; menuOpen = false },
+                                )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.feed_mark_all)) },
+                                leadingIcon = { Icon(Icons.Default.DoneAll, null) },
+                                enabled = newCount > 0,
+                                onClick = {
+                                    menuOpen = false
+                                    scope.launch { container.sharing.markAllSeen() }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.share_refresh)) },
+                                leadingIcon = { Icon(Icons.Default.Refresh, null) },
+                                onClick = { menuOpen = false; load() },
+                            )
+                        }
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
+            if (newCount > 0) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.NewReleases, null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            if (newCount == 1) stringResource(R.string.feed_new_one) else stringResource(R.string.feed_new_many, newCount),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { scope.launch { container.sharing.markAllSeen() } }) {
+                            Text(stringResource(R.string.feed_mark_all_short))
+                        }
+                    }
+                }
+            }
+            if (items.size > 6) {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.search)) },
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            if (items.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = member == null && !onlyNew,
+                        onClick = { member = null; onlyNew = false },
+                        label = { Text(stringResource(R.string.feed_all, items.size)) },
+                    )
+                    if (newCount > 0 || onlyNew) {
+                        FilterChip(
+                            selected = onlyNew,
+                            onClick = { onlyNew = !onlyNew },
+                            label = { Text(stringResource(R.string.feed_only_new, newCount)) },
+                        )
+                    }
+                    members.forEach { (id, name, count) ->
+                        FilterChip(
+                            selected = member == id,
+                            onClick = { member = if (member == id) null else id },
+                            label = { Text("$name ($count)") },
+                        )
+                    }
+                }
+            }
+            when {
+                error != null && feed == null -> Box(Modifier.padding(16.dp)) { ErrorCard(error!!) }
+                feed == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                items.isEmpty() -> EmptyState(stringResource(R.string.feed_empty_title), stringResource(R.string.feed_empty_text))
+                else -> LazyVerticalGrid(
+                    columns = GridCells.Adaptive(165.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    error?.let { e -> item(span = { GridItemSpan(maxLineSpan) }) { ErrorCard(e) } }
+                    val groups = if (sort == "member") filtered.groupBy { it.recipe.ownerId }.toList()
+                    else listOf<Pair<String?, List<SharingManager.FeedItem>>>(null to filtered)
+                    groups.forEach { (ownerId, list) ->
+                        if (ownerId != null && member == null) {
+                            item(key = "h_$ownerId", span = { GridItemSpan(maxLineSpan) }) {
+                                Text(
+                                    "${list.first().ownerName} (${list.size})",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                        }
+                        items(list, key = { it.recipe.id }) { i ->
+                            val r = i.recipe
+                            val origin = origins[r.id]
+                            val state = when {
+                                origin == null -> TakeoverState.NEW
+                                origin.remoteUpdated != r.updated -> TakeoverState.UPDATE
+                                else -> TakeoverState.TAKEN
+                            }
+                            SharedCard(
+                                r, state,
+                                isNew = isNew(i),
+                                owner = if (sort == "member" && member == null) null else i.ownerName,
+                            ) {
+                                scope.launch { container.sharing.markSeen(listOf(r.id)) }
+                                onOpen(r.id, i.ownerName)
+                            }
                         }
                     }
                 }

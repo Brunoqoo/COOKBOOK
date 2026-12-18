@@ -510,63 +510,6 @@ fun SharedFeedScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
-            if (newCount > 0) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.NewReleases, null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            if (newCount == 1) stringResource(R.string.feed_new_one) else stringResource(R.string.feed_new_many, newCount),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = { scope.launch { container.sharing.markAllSeen() } }) {
-                            Text(stringResource(R.string.feed_mark_all_short))
-                        }
-                    }
-                }
-            }
-            if (items.size > 6) {
-                OutlinedTextField(
-                    value = query, onValueChange = { query = it },
-                    placeholder = { Text(stringResource(R.string.search)) },
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-            if (items.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(
-                        selected = member == null && !onlyNew,
-                        onClick = { member = null; onlyNew = false },
-                        label = { Text(stringResource(R.string.feed_all, items.size)) },
-                    )
-                    if (newCount > 0 || onlyNew) {
-                        FilterChip(
-                            selected = onlyNew,
-                            onClick = { onlyNew = !onlyNew },
-                            label = { Text(stringResource(R.string.feed_only_new, newCount)) },
-                        )
-                    }
-                    members.forEach { (id, name, count) ->
-                        FilterChip(
-                            selected = member == id,
-                            onClick = { member = if (member == id) null else id },
-                            label = { Text("$name ($count)") },
-                        )
-                    }
-                }
-            }
             when {
                 error != null && feed == null -> Box(Modifier.padding(16.dp)) { ErrorCard(error!!) }
                 feed == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -577,6 +520,68 @@ fun SharedFeedScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+                        // Suche und Filter scrollen mit der Liste weg
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (newCount > 0) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        ) {
+                            Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.NewReleases, null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    if (newCount == 1) stringResource(R.string.feed_new_one) else stringResource(R.string.feed_new_many, newCount),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = { scope.launch { container.sharing.markAllSeen() } }) {
+                                    Text(stringResource(R.string.feed_mark_all_short))
+                                }
+                            }
+                        }
+                    }
+                    if (items.size > 6) {
+                        OutlinedTextField(
+                            value = query, onValueChange = { query = it },
+                            placeholder = { Text(stringResource(R.string.search)) },
+                            leadingIcon = { Icon(Icons.Default.Search, null) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        )
+                    }
+                    if (items.isNotEmpty()) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterChip(
+                                selected = member == null && !onlyNew,
+                                onClick = { member = null; onlyNew = false },
+                                label = { Text(stringResource(R.string.feed_all, items.size)) },
+                            )
+                            if (newCount > 0 || onlyNew) {
+                                FilterChip(
+                                    selected = onlyNew,
+                                    onClick = { onlyNew = !onlyNew },
+                                    label = { Text(stringResource(R.string.feed_only_new, newCount)) },
+                                )
+                            }
+                            members.forEach { (id, name, count) ->
+                                FilterChip(
+                                    selected = member == id,
+                                    onClick = { member = if (member == id) null else id },
+                                    label = { Text("$name ($count)") },
+                                )
+                            }
+                        }
+                    }
+                        }
+                    }
                     error?.let { e -> item(span = { GridItemSpan(maxLineSpan) }) { ErrorCard(e) } }
                     val groups = if (sort == "member") filtered.groupBy { it.recipe.ownerId }.toList()
                     else listOf<Pair<String?, List<SharingManager.FeedItem>>>(null to filtered)

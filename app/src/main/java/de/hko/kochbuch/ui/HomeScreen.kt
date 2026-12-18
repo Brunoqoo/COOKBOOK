@@ -16,7 +16,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Surface
-import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Share
 import de.hko.kochbuch.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -218,7 +218,7 @@ fun HomeScreen(
                     if (sharingAccount != null) {
                         IconButton(onClick = onMembers) {
                             BadgedBox(badge = { if (unseenShared > 0) Badge { Text("$unseenShared") } }) {
-                                Icon(Icons.Default.Groups, stringResource(R.string.feed_title))
+                                Icon(Icons.Default.Share, stringResource(R.string.feed_title))
                             }
                         }
                     }
@@ -325,7 +325,7 @@ fun HomeScreen(
                                 if (sharingAccount != null) {
                                     DropdownMenuItem(
                                         text = { Text("${stringResource(R.string.filter_shared_mine)}  (${sharedStates.size})") },
-                                        leadingIcon = { Icon(Icons.Default.Groups, null) },
+                                        leadingIcon = { Icon(Icons.Default.Share, null) },
                                         onClick = { source = SOURCE_SHARED; sourceMenu = false },
                                         trailingIcon = if (source == SOURCE_SHARED) {
                                             { Icon(Icons.Default.Check, null) }
@@ -472,7 +472,7 @@ private fun RecipeCard(
             }
             if (shared) {
                 Icon(
-                    Icons.Default.Groups, stringResource(R.string.share_state_shared),
+                    Icons.Default.Share, stringResource(R.string.share_state_shared),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                         .clip(MaterialTheme.shapes.small)

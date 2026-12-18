@@ -424,7 +424,7 @@ fun SharedFeedScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var member by rememberSaveable { mutableStateOf<String?>(null) }
     var onlyNew by rememberSaveable { mutableStateOf(false) }
-    var sort by rememberSaveable { mutableStateOf("member") }
+    var sort by rememberSaveable { mutableStateOf("newest") }
     var menuOpen by remember { mutableStateOf(false) }
 
     fun load() {

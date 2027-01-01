@@ -195,17 +195,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    val storedKey by container.settings.apiKey.collectAsState(initial = "")
     val claudeViaServer by container.claude.serverAvailable.collectAsState()
     LaunchedEffect(Unit) { runCatching { container.claude.refreshServer(force = true) } }
-    val storedModel by container.settings.model.collectAsState(initial = Settings.DEFAULT_MODEL)
-    var key by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf("") }
-    var showKey by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
 
-    LaunchedEffect(storedKey) { key = storedKey }
-    LaunchedEffect(storedModel) { model = storedModel }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip"),
@@ -342,41 +335,19 @@ fun SettingsScreen(
             if (claudeViaServer) {
                 Text(
                     stringResource(R.string.ai_via_server),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
+            } else {
+                Text(
+                    stringResource(R.string.ai_needs_group),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = onSharing, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.share_settings_button))
+                }
             }
-            OutlinedTextField(
-                value = key,
-                onValueChange = { key = it },
-                label = { Text(stringResource(R.string.api_key)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { showKey = !showKey }) {
-                        Icon(if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, stringResource(R.string.show))
-                    }
-                },
-            )
-            OutlinedTextField(
-                value = model,
-                onValueChange = { model = it },
-                label = { Text(stringResource(R.string.model)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                supportingText = { Text(stringResource(R.string.default_model, Settings.DEFAULT_MODEL)) },
-            )
-            Button(
-                onClick = {
-                    scope.launch {
-                        container.settings.setApiKey(key)
-                        container.settings.setModel(model.ifBlank { Settings.DEFAULT_MODEL })
-                        snackbar.showSnackbar(context.getString(R.string.saved))
-                    }
-                },
-                enabled = key != storedKey || model != storedModel,
-            ) { Text(stringResource(R.string.save)) }
 
             HorizontalDivider()
             Spacer(Modifier.height(4.dp))

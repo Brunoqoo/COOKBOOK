@@ -55,7 +55,7 @@ class ClaudeClient(
     private var serverChecked = 0L
 
     /** Claude nutzbar – mit eigenem Key oder über den Server. */
-    val available: Flow<Boolean> = combine(settings.apiKey, _serverAvailable) { k, s -> k.isNotBlank() || s }
+    val available: Flow<Boolean> = _serverAvailable
 
     /** Fragt den Server, ob dort ein Claude-Key hinterlegt ist (höchstens alle 5 Minuten, außer [force]). */
     suspend fun refreshServer(force: Boolean = false) {
@@ -81,7 +81,6 @@ class ClaudeClient(
     }
 
     suspend fun isConfigured(): Boolean {
-        if (settings.apiKeyNow().isNotBlank()) return true
         refreshServer()
         return _serverAvailable.value
     }
@@ -137,12 +136,13 @@ class ClaudeClient(
 
     /** Schickt eine Anfrage an Claude und gibt die Textantwort zurück. */
     suspend fun complete(system: String, content: JsonElement, maxTokens: Int): String {
-        val key = settings.apiKeyNow()
-        val viaServer = key.isBlank()
+        // Claude läuft nur noch über den eigenen Server – dort liegt der gemeinsame Key
+        val key = ""
+        val viaServer = true
         val access = if (viaServer) {
             runCatching { serverAccess?.invoke() }.getOrNull() ?: throw IOException(AppText.get(R.string.err_no_key))
         } else null
-        val model = settings.modelNow()
+        val model = Settings.DEFAULT_MODEL
 
         val body = buildJsonObject {
             put("model", model)

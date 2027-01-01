@@ -83,6 +83,8 @@ class KochbuchApp : Application() {
         container.sharing.checkUpdatesInBackground(force = true)
         // Gemeinsamer Claude-Key auf dem Server?
         container.claude.serverAccess = { container.sharing.serverAccess() }
+        // Früher eingetragene eigene Keys werden nicht mehr gebraucht – vom Gerät löschen
+        container.appScope.launch { runCatching { container.settings.setApiKey("") } }
         container.appScope.launch { runCatching { container.claude.refreshServer(force = true) } }
         // Regelmäßig nach neuen geteilten Rezepten schauen (Benachrichtigung)
         de.hko.kochbuch.sharing.SharedRecipesWorker.schedule(this)

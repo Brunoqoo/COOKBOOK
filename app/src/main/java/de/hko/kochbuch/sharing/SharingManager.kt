@@ -458,6 +458,12 @@ class SharingManager(
 
     // ---- Hilfen ----
 
+    /** Adresse und Anmelde-Token für Aufrufe am eigenen Server (z. B. Claude), null ohne Beitritt. */
+    suspend fun serverAccess(): Pair<String, String>? {
+        val acc = currentAccount() ?: return null
+        return acc.server to ensureToken(acc)
+    }
+
     private suspend fun ensureToken(acc: SharingAccount): String {
         val t = token
         // Token regelmäßig erneuern (abgelaufene Tokens würden still als "nicht angemeldet" gelten)

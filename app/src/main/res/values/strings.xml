@@ -7,6 +7,7 @@
     <string name="ai_help">Mit einem eigenen Claude-API-Schlüssel (platform.claude.com) liest die App fotografierte Rezepte deutlich genauer aus, auch Handschrift. Kostet pro Scan etwa 1–3 Cent. Der Schlüssel bleibt nur auf diesem Handy.</string>
     <string name="ai_reading">Claude liest das Rezept …</string>
     <string name="ai_section">KI-Erkennung (optional)</string>
+    <string name="ai_via_server">Claude läuft über deinen Server, ein eigener Key ist nicht nötig. Ein hier eingetragener Key hat Vorrang.</string>
     <string name="all_sources">Alle Quellen</string>
     <string name="already_there">schon vorhanden</string>
     <string name="amount_for">Menge für</string>
@@ -85,6 +86,7 @@
     <string name="empty_title">Noch keine Rezepte</string>
     <string name="enter_title">Bitte einen Titel eingeben</string>
     <string name="err_claude">Claude-Fehler %1$d: %2$s</string>
+    <string name="err_daily_limit">Das Tageslimit für Claude über den Server ist erreicht. Morgen geht es wieder.</string>
     <string name="err_image">Bild konnte nicht gelesen werden</string>
     <string name="err_key_invalid">Claude-API-Schlüssel ist ungültig</string>
     <string name="err_model">Modell „%1$s“ nicht gefunden – bitte in den Einstellungen prüfen</string>
@@ -103,6 +105,10 @@
     <string name="err_pdf_password">Die PDF ist passwortgeschützt</string>
     <string name="err_pdf_read">PDF konnte nicht gelesen werden (%1$s)</string>
     <string name="err_rate">Zu viele Anfragen – bitte kurz warten</string>
+    <string name="err_server_auth">Anmeldung am Server für Claude fehlgeschlagen. Bist du noch Mitglied der Gruppe?</string>
+    <string name="err_server_key_invalid">Der Claude-Key auf dem Server ist ungültig oder abgelaufen.</string>
+    <string name="err_server_missing">Der Server kennt Claude noch nicht (Skript in pb_hooks fehlt).</string>
+    <string name="err_server_no_key">Auf dem Server ist kein Claude-Key hinterlegt.</string>
     <string name="err_unknown_format">Unbekanntes Dateiformat</string>
     <string name="err_write_file">Datei konnte nicht geschrieben werden</string>
     <string name="export">Exportieren</string>

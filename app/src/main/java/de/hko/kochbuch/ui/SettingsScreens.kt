@@ -196,6 +196,8 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val storedKey by container.settings.apiKey.collectAsState(initial = "")
+    val claudeViaServer by container.claude.serverAvailable.collectAsState()
+    LaunchedEffect(Unit) { runCatching { container.claude.refreshServer(force = true) } }
     val storedModel by container.settings.model.collectAsState(initial = Settings.DEFAULT_MODEL)
     var key by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
@@ -337,6 +339,13 @@ fun SettingsScreen(
                 stringResource(R.string.ai_help),
                 style = MaterialTheme.typography.bodySmall,
             )
+            if (claudeViaServer) {
+                Text(
+                    stringResource(R.string.ai_via_server),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             OutlinedTextField(
                 value = key,
                 onValueChange = { key = it },

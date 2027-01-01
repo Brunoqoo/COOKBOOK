@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -80,6 +81,9 @@ class KochbuchApp : Application() {
         // Offene Uploads geteilter Rezepte nachholen
         container.sharing.syncInBackground()
         container.sharing.checkUpdatesInBackground(force = true)
+        // Gemeinsamer Claude-Key auf dem Server?
+        container.claude.serverAccess = { container.sharing.serverAccess() }
+        container.appScope.launch { runCatching { container.claude.refreshServer(force = true) } }
         // Regelmäßig nach neuen geteilten Rezepten schauen (Benachrichtigung)
         de.hko.kochbuch.sharing.SharedRecipesWorker.schedule(this)
     }

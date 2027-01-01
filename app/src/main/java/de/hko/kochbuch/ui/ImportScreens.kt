@@ -213,7 +213,8 @@ fun ScanScreen(
     var cropIndex by remember { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    val apiKey by container.settings.apiKey.collectAsState(initial = "")
+    val aiAvailable by container.claude.available.collectAsState(initial = false)
+    LaunchedEffect(Unit) { runCatching { container.claude.refreshServer() } }
 
     /** Fotos hinzufügen – ohne gewähltes Rezeptbild wird automatisch das erste Foto genommen. */
     fun addPhotos(uris: List<Uri>) {
@@ -408,7 +409,7 @@ fun ScanScreen(
                         Icon(Icons.Default.DocumentScanner, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.recognize_free))
                     }
-                    if (apiKey.isNotBlank()) {
+                    if (aiAvailable) {
                         OutlinedButton(onClick = { run(useAi = true) }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Default.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.recognize_ai))

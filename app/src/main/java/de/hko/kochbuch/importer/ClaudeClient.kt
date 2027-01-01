@@ -12,6 +12,11 @@ import de.hko.kochbuch.data.RecipeDraft
 import de.hko.kochbuch.data.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -33,7 +38,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 
-/** Rezepterkennung mit der Claude-API (optional, braucht eigenen API-Schlüssel). */
+/** Rezepterkennung mit der Claude-API – mit eigenem Key oder über den eigenen Teilen-Server. */
 class ClaudeClient(
     private val context: Context,
     private val http: OkHttpClient,
@@ -41,7 +46,45 @@ class ClaudeClient(
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    suspend fun isConfigured() = settings.apiKeyNow().isNotBlank()
+    /** Zugang zum eigenen Server (Adresse, Anmelde-Token) – dort liegt der gemeinsame Claude-Key. */
+    var serverAccess: (suspend () -> Pair<String, String>?)? = null
+
+    private val _serverAvailable = MutableStateFlow(false)
+    /** Claude ist über den Teilen-Server nutzbar (ohne eigenen Key). */
+    val serverAvailable: StateFlow<Boolean> = _serverAvailable
+    private var serverChecked = 0L
+
+    /** Claude nutzbar – mit eigenem Key oder über den Server. */
+    val available: Flow<Boolean> = combine(settings.apiKey, _serverAvailable) { k, s -> k.isNotBlank() || s }
+
+    /** Fragt den Server, ob dort ein Claude-Key hinterlegt ist (höchstens alle 5 Minuten, außer [force]). */
+    suspend fun refreshServer(force: Boolean = false) {
+        if (!force && System.currentTimeMillis() - serverChecked < 300_000L) return
+        serverChecked = System.currentTimeMillis()
+        val access = runCatching { serverAccess?.invoke() }.getOrNull()
+        if (access == null) {
+            _serverAvailable.value = false
+            return
+        }
+        val (server, token) = access
+        val request = Request.Builder().url("$server/api/kochbuch/claude").header("Authorization", token).get().build()
+        runCatching {
+            withContext(Dispatchers.IO) {
+                http.newCall(request).execute().use { r ->
+                    if (r.code == 404) return@use false // Server-Skript noch nicht installiert
+                    val text = r.body?.string().orEmpty()
+                    r.isSuccessful && json.parseToJsonElement(text).jsonObject["available"]?.jsonPrimitive?.booleanOrNull == true
+                }
+            }
+        }.onSuccess { _serverAvailable.value = it }
+            .onFailure { serverChecked = 0L } // offline: später nochmal versuchen, alten Stand behalten
+    }
+
+    suspend fun isConfigured(): Boolean {
+        if (settings.apiKeyNow().isNotBlank()) return true
+        refreshServer()
+        return _serverAvailable.value
+    }
 
     suspend fun recipeFromImages(uris: List<Uri>, categories: List<String>): RecipeDraft {
         val images = withContext(Dispatchers.IO) {
@@ -95,7 +138,10 @@ class ClaudeClient(
     /** Schickt eine Anfrage an Claude und gibt die Textantwort zurück. */
     suspend fun complete(system: String, content: JsonElement, maxTokens: Int): String {
         val key = settings.apiKeyNow()
-        if (key.isBlank()) throw IOException(AppText.get(R.string.err_no_key))
+        val viaServer = key.isBlank()
+        val access = if (viaServer) {
+            runCatching { serverAccess?.invoke() }.getOrNull() ?: throw IOException(AppText.get(R.string.err_no_key))
+        } else null
         val model = settings.modelNow()
 
         val body = buildJsonObject {
@@ -110,12 +156,21 @@ class ClaudeClient(
             }
         }.toString()
 
-        val request = Request.Builder()
-            .url("https://api.anthropic.com/v1/messages")
-            .header("x-api-key", key)
-            .header("anthropic-version", "2023-06-01")
-            .post(body.toRequestBody("application/json".toMediaType()))
-            .build()
+        val request = if (access != null) {
+            // Über den eigenen Server – der hängt den Key an
+            Request.Builder()
+                .url("${access.first}/api/kochbuch/claude")
+                .header("Authorization", access.second)
+                .post(body.toRequestBody("application/json".toMediaType()))
+                .build()
+        } else {
+            Request.Builder()
+                .url("https://api.anthropic.com/v1/messages")
+                .header("x-api-key", key)
+                .header("anthropic-version", "2023-06-01")
+                .post(body.toRequestBody("application/json".toMediaType()))
+                .build()
+        }
 
         val responseText = withContext(Dispatchers.IO) {
             http.newCall(request).execute().use { response ->
@@ -124,6 +179,19 @@ class ClaudeClient(
                     val message = runCatching {
                         json.parseToJsonElement(text).jsonObject["error"]!!.jsonObject["message"]!!.jsonPrimitive.content
                     }.getOrDefault(text.take(200))
+                    val type = runCatching {
+                        json.parseToJsonElement(text).jsonObject["error"]!!.jsonObject["type"]!!.jsonPrimitive.content
+                    }.getOrDefault("")
+                    if (viaServer) {
+                        when {
+                            type == "daily_limit" -> throw IOException(AppText.get(R.string.err_daily_limit))
+                            type == "no_key" -> { _serverAvailable.value = false; throw IOException(AppText.get(R.string.err_server_no_key)) }
+                            response.code == 401 && type != "authentication_error" || response.code == 403 ->
+                                throw IOException(AppText.get(R.string.err_server_auth))
+                            response.code == 401 -> throw IOException(AppText.get(R.string.err_server_key_invalid))
+                            response.code == 404 && type.isEmpty() -> throw IOException(AppText.get(R.string.err_server_missing))
+                        }
+                    }
                     throw IOException(
                         when (response.code) {
                             401 -> AppText.get(R.string.err_key_invalid)

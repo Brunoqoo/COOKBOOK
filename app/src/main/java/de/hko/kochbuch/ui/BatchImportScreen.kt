@@ -79,7 +79,8 @@ fun BatchImportScreen(
     val batch = container.batch
     val items by batch.items.collectAsState()
     val running by batch.running.collectAsState()
-    val apiKey by container.settings.apiKey.collectAsState(initial = "")
+    val aiAvailable by container.claude.available.collectAsState(initial = false)
+    LaunchedEffect(Unit) { runCatching { container.claude.refreshServer() } }
 
     var linksText by remember { mutableStateOf("") }
     val pdfs = remember { mutableStateListOf<Pair<Uri, String>>() }
@@ -187,12 +188,12 @@ fun BatchImportScreen(
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clickable(enabled = apiKey.isNotBlank()) { useAi = true },
+                                modifier = Modifier.clickable(enabled = aiAvailable) { useAi = true },
                             ) {
-                                RadioButton(selected = useAi, onClick = { useAi = true }, enabled = apiKey.isNotBlank())
-                                Text(if (apiKey.isNotBlank()) stringResource(R.string.with_ai) else stringResource(R.string.with_ai_needs_key))
+                                RadioButton(selected = useAi, onClick = { useAi = true }, enabled = aiAvailable)
+                                Text(if (aiAvailable) stringResource(R.string.with_ai) else stringResource(R.string.with_ai_needs_key))
                             }
-                            if (apiKey.isBlank()) {
+                            if (!aiAvailable) {
                                 TextButton(onClick = onSettings) { Text(stringResource(R.string.to_settings)) }
                             }
                         }
